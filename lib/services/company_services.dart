@@ -23,8 +23,8 @@ class CompanyServices {
           '📊 Fetching companies with event counts${salesPersonId != null ? " for salesperson: $salesPersonId" : ""}...');
 
       // Fetch organisations - filter by salesperson if provided
-      Query<Map<String, dynamic>> orgsQuery =
-          _db.collection('organisations').where('isDisabled', isEqualTo: false);
+      // Note: We don't filter by isDisabled here so blocked orgs still appear in the list
+      Query<Map<String, dynamic>> orgsQuery = _db.collection('organisations');
 
       if (salesPersonId != null) {
         orgsQuery =
@@ -93,6 +93,7 @@ class CompanyServices {
               ? (salesPeopleMap[salesPersonId]?['email'] as String?)
               : null,
           createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+          isDisabled: data['isDisabled'] as bool? ?? false,
         ));
       }
 
@@ -160,6 +161,7 @@ class CompanyServices {
         salesPersonName: salesPersonName,
         salesPersonEmail: salesPersonEmail,
         createdAt: (orgData['createdAt'] as Timestamp?)?.toDate(),
+        isDisabled: orgData['isDisabled'] as bool? ?? false,
       );
 
       print('✅ Company summary fetched: ${summary.companyName}');

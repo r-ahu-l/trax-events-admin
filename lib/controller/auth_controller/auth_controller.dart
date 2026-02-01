@@ -8,7 +8,6 @@ import 'package:trax_admin_portal/services/firestore_services/firestore_services
 // Removed unused import for SharedPrefServices
 import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
-import 'package:trax_admin_portal/services/sales_people_management_services.dart';
 import 'package:trax_admin_portal/utils/enums/user_type.dart';
 
 class AuthController extends GetxController {
@@ -17,8 +16,6 @@ class AuthController extends GetxController {
   late final FirestoreServices _firestoreServices;
   // Removed unused _sharedPrefServices
   late final CloudFunctionsService _cloudFunctionsService;
-  final SalesPeopleManagementServices _salesPeopleServices =
-      SalesPeopleManagementServices();
 
   final RxBool _isAuthenticated = false.obs;
   final RxBool _companyInfoExists = false.obs;
@@ -31,8 +28,10 @@ class AuthController extends GetxController {
   var isLoading = true.obs;
   var userRole = Rx<UserRole?>(null);
   var organisation = Rxn<Organisation>();
-  var organisations = <Organisation>[].obs; // For super admin - all organisations
-  var salesPerson = Rxn<UserModel>(); // ✅ Cached sales person data (with role = salesPerson)
+  var organisations =
+      <Organisation>[].obs; // For super admin - all organisations
+  var salesPerson =
+      Rxn<UserModel>(); // ✅ Cached sales person data (with role = salesPerson)
 
   final FirebaseAuth firebaseAuth = FirebaseAuth.instance;
 
@@ -53,14 +52,13 @@ class AuthController extends GetxController {
       _isAuthenticated.value = user != null;
 
       if (user != null) {
-        await loadUserProfile();
+        await loadUserProfile(user);
         // After loading profile, check if user is allowed
         if (!(isSuperAdmin || isSalesPerson)) {
           // Not allowed: logout, show message, and redirect
           await logout();
           _snackbarController?.showErrorMessage(
-            'This portal is only for Super Admin and Sales Person accounts.'
-          );
+              'This portal is only for Super Admin and Sales Person accounts.');
           // Redirect to welcome page using GoRouter
           final context = Get.context;
           if (context != null) {
@@ -101,7 +99,8 @@ class AuthController extends GetxController {
 
     try {
       print('Fetching organisation with ID: ${organisationId.value}');
-      final org = await _firestoreServices.getOrganisation(organisationId.value!);
+      final org =
+          await _firestoreServices.getOrganisation(organisationId.value!);
       organisation.value = org;
       print('Organisation fetched successfully: ${org.name}');
     } catch (e) {
@@ -109,8 +108,6 @@ class AuthController extends GetxController {
       organisation.value = null;
     }
   }
-
-
 
   // ───────────────────────────────────────────────────────────────
   // NEW: check org by looking at Firestore users/{uid}
@@ -151,37 +148,53 @@ class AuthController extends GetxController {
     return currentUser != null && currentUser.emailVerified;
   }
 
-  Future<void> loadUserProfile() async {
-    final currentUser = firebaseAuth.currentUser;
-    if (currentUser == null) return;
+  Future<void> loadUserProfile([User? user]) async {
+    print('🔍 loadUserProfile: Starting...');
+    final currentUser = user ?? firebaseAuth.currentUser;
+    if (currentUser == null) {
+      print('⚠️ loadUserProfile: No current user, exiting');
+      return;
+    }
+
+    print('🔍 loadUserProfile: Current user: ${currentUser.email}');
 
     try {
       // First, check users collection for super admin role
+      print('🔍 loadUserProfile: Fetching user document...');
       final userDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(currentUser.uid)
           .get();
+
+      print('🔍 loadUserProfile: User document exists: ${userDoc.exists}');
 
       if (userDoc.exists) {
         final data = userDoc.data()!;
         final roleString = data['role'] as String? ?? '';
         final orgId = data['organisationId'] as String?;
 
+        print('🔍 loadUserProfile: Role: $roleString, OrgId: $orgId');
+
         // Use the extension method to properly convert from Firestore format
         userRole.value = UserRoleExtension.fromFirestore(roleString);
         organisationId.value = orgId;
+
+        print('🔍 loadUserProfile: Parsed UserRole: ${userRole.value}');
 
         // Check if user is a super admin
         if (userRole.value == UserRole.superAdmin) {
           print('✅ User is a super admin: ${data['name']}');
           salesPerson.value = null; // Clear any cached sales person data
-          
+
           // Super admin: fetch all organisations
           try {
-            organisations.value = await _firestoreServices.getAllOrganisations();
+            organisations.value =
+                await _firestoreServices.getAllOrganisations();
             _companyInfoExists.value = organisations.isNotEmpty;
-            organisation.value = organisations.isNotEmpty ? organisations.first : null;
-            print('✅ Loaded ${organisations.length} organisations for super admin');
+            organisation.value =
+                organisations.isNotEmpty ? organisations.first : null;
+            print(
+                '✅ Loaded ${organisations.length} organisations for super admin');
           } catch (e) {
             print('❌ Error fetching organisations for super admin: $e');
             organisations.clear();
@@ -190,38 +203,42 @@ class AuthController extends GetxController {
           }
           return; // Exit early for super admin
         }
-      }
 
-      // Not a super admin in users collection, check if user is a sales person
-      try {
-        final fetchedSalesPerson = await _salesPeopleServices.getSalesPersonByEmail(
-          currentUser.email ?? '',
-        );
-        if (fetchedSalesPerson != null && !fetchedSalesPerson.isDisabled) {
-          // User is an active sales person (not disabled)
-          print('✅ User is an active sales person: ${fetchedSalesPerson.name}');
-          salesPerson.value = fetchedSalesPerson; // ✅ Cache the sales person data
-          userRole.value = UserRole.salesPerson;
-          organisationId.value = null;
-          _companyInfoExists.value = false;
-          organisation.value = null;
-          // Sales people can view all organisations (like super admins)
-          try {
-            organisations.value = await _firestoreServices.getAllOrganisations();
-            print('✅ Loaded ${organisations.length} organisations for sales person');
-          } catch (e) {
-            print('❌ Error fetching organisations for sales person: $e');
-            organisations.clear();
+        // Check if user is a sales person
+        if (userRole.value == UserRole.salesPerson) {
+          final isDisabled = data['isDisabled'] as bool? ?? false;
+
+          if (!isDisabled) {
+            // User is an active sales person
+            print('✅ User is an active sales person: ${data['name']}');
+
+            // Create UserModel from the data we already have
+            salesPerson.value = UserModel.fromFirestore(data, currentUser.uid);
+            organisationId.value = null;
+            _companyInfoExists.value = false;
+            organisation.value = null;
+
+            // Sales people can view all organisations (like super admins)
+            try {
+              organisations.value =
+                  await _firestoreServices.getAllOrganisations();
+              print(
+                  '✅ Loaded ${organisations.length} organisations for sales person');
+            } catch (e) {
+              print('❌ Error fetching organisations for sales person: $e');
+              organisations.clear();
+            }
+            return; // Exit early for sales person
+          } else {
+            // Sales person is disabled
+            print('⚠️ Sales person account is disabled');
+            salesPerson.value = null;
+            userRole.value = null;
+            _snackbarController
+                ?.showErrorMessage('Your account has been disabled.');
+            return;
           }
-          return;
-        } else {
-          // Not a sales person or disabled - clear cached data
-          salesPerson.value = null;
         }
-      } catch (e) {
-        print('⚠️ Error checking users collection for sales person: $e');
-        salesPerson.value = null;
-        // Continue to handle unsupported role
       }
 
       // User exists in Firestore but has no supported role
@@ -233,7 +250,8 @@ class AuthController extends GetxController {
         organisation.value = null;
         organisations.clear();
         // Show friendly error message
-        _snackbarController?.showErrorMessage('This portal is only for Super Admin and Sales Person accounts.');
+        _snackbarController?.showErrorMessage(
+            'This portal is only for Super Admin and Sales Person accounts.');
       } else {
         // User exists in Firebase Auth but not in Firestore yet.
         // This only happens for FIRST signup before handleNewUser runs.
@@ -250,7 +268,8 @@ class AuthController extends GetxController {
       _companyInfoExists.value = false;
       organisation.value = null;
       organisations.clear();
-      _snackbarController?.showErrorMessage('This portal is only for Super Admin and Sales Person accounts.');
+      _snackbarController?.showErrorMessage(
+          'This portal is only for Super Admin and Sales Person accounts.');
     }
   }
 
@@ -266,7 +285,8 @@ class AuthController extends GetxController {
   void setSelectedOrganisation(Organisation org) {
     organisation.value = org;
     organisationId.value = org.organisationId;
-    print('✅ Super admin selected organisation: ${org.name} (ID: ${org.organisationId})');
+    print(
+        '✅ Super admin selected organisation: ${org.name} (ID: ${org.organisationId})');
   }
 
   /// Super admin: Clear selected organisation

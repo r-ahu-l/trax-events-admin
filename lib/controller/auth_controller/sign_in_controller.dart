@@ -74,28 +74,36 @@ class SignInController extends GetxController {
           await _ensureUserProfileExists(userCredential.user!);
         }
 
-        await _authController.loadUserProfile();
+        await _authController.loadUserProfile(userCredential.user);
         authResult.value = userCredential;
 
         shouldNavigateToEmailVerification.value = true;
         return;
       } else {
+        print('🔐 Starting sign-in process...');
         userCredential = await _authServices.signInWithEmailAndPassword(
           email: email,
           password: password,
         );
+        print('✅ Sign-in successful for user: ${userCredential.user?.email}');
 
         // Ensure profile exists (in case a legacy user is missing it)
         if (userCredential.user != null) {
+          print('📝 Ensuring user profile exists...');
           await _ensureUserProfileExists(userCredential.user!);
+          print('✅ User profile check complete');
         }
 
+        print('🔄 Loading user profile and routing...');
         await _postAuthRoute(userCredential);
+        print('✅ Post-auth routing complete');
       }
     } catch (e) {
+      print('❌ Sign-in error: $e');
       _showErrorMessage(e.toString());
     } finally {
       isLoading.value = false;
+      print('🏁 Sign-in process finished');
     }
   }
 
@@ -182,20 +190,31 @@ class SignInController extends GetxController {
 
   // Routing after any auth
   Future<void> _postAuthRoute(UserCredential userCredential) async {
-    await _authController.loadUserProfile();
-
+    print('📍 _postAuthRoute: Starting...');
     final user = userCredential.user;
-    if (user == null) return;
+    if (user == null) {
+      print('⚠️ _postAuthRoute: User is null, exiting');
+      return;
+    }
+
+    await _authController.loadUserProfile(user);
+    print('📍 _postAuthRoute: User profile loaded');
 
     // ✅ sales person routing (your cached value)
     final sp = _authController.salesPerson.value;
+    print(
+        '📍 _postAuthRoute: Checking sales person... ${sp != null ? "Found: ${sp.name}" : "None"}');
     if (sp != null && !sp.isDisabled) {
+      print('✅ _postAuthRoute: Navigating to sales person dashboard');
       shouldNavigateToSalesPersonDashboard.value = true;
       return;
     }
 
     // ✅ super admin routing
+    print(
+        '📍 _postAuthRoute: Checking super admin... ${_authController.isSuperAdmin}');
     if (_authController.isSuperAdmin) {
+      print('✅ _postAuthRoute: Navigating to super admin dashboard');
       shouldNavigateToSuperAdminDashboard.value = true;
       return;
     }
@@ -204,16 +223,23 @@ class SignInController extends GetxController {
     final signedInWithPassword =
         user.providerData.any((p) => p.providerId == 'password');
 
+    print(
+        '📍 _postAuthRoute: Signed in with password: $signedInWithPassword, Email verified: ${user.emailVerified}');
     if (signedInWithPassword && !user.emailVerified) {
+      print('✅ _postAuthRoute: Navigating to email verification');
       shouldNavigateToEmailVerification.value = true;
       return;
     }
 
+    print(
+        '📍 _postAuthRoute: Company info exists: ${_authController.companyInfoExists}');
     if (!_authController.companyInfoExists) {
+      print('✅ _postAuthRoute: Navigating to organisation info');
       shouldNavigateToOrganisationInfo.value = true;
       return;
     }
 
+    print('✅ _postAuthRoute: Navigating to host events');
     shouldNavigateToHostEvents.value = true;
   }
 
@@ -235,11 +261,11 @@ class SignInController extends GetxController {
 
   // Helpers
   void _resetNavigationFlags() {
-  shouldNavigateToHostEvents.value = false;
-  shouldNavigateToEmailVerification.value = false;
-  shouldNavigateToOrganisationInfo.value = false;
-  shouldNavigateToSalesPersonDashboard.value = false;
-  shouldNavigateToSuperAdminDashboard.value = false;
+    shouldNavigateToHostEvents.value = false;
+    shouldNavigateToEmailVerification.value = false;
+    shouldNavigateToOrganisationInfo.value = false;
+    shouldNavigateToSalesPersonDashboard.value = false;
+    shouldNavigateToSuperAdminDashboard.value = false;
   }
 
   void clearNavigationFlags() {

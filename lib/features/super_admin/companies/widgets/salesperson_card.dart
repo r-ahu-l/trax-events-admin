@@ -101,7 +101,8 @@ class SalespersonCard extends StatelessWidget {
                 ),
                 child: Icon(
                   hasSalesperson ? Icons.person : Icons.person_outline,
-                  color: hasSalesperson ? AppColors.success : AppColors.textMuted,
+                  color:
+                      hasSalesperson ? AppColors.success : AppColors.textMuted,
                   size: isPhone ? 20 : 24,
                 ),
               ),
@@ -121,7 +122,9 @@ class SalespersonCard extends StatelessWidget {
                     hasSalesperson ? Icons.edit : Icons.add,
                     size: 18,
                   ),
-                  tooltip: hasSalesperson ? 'Change Salesperson' : 'Assign Salesperson',
+                  tooltip: hasSalesperson
+                      ? 'Change Salesperson'
+                      : 'Assign Salesperson',
                   onPressed: () {
                     controller?.startEditingSalesPerson(
                       companySummary.salesPersonId,
@@ -138,7 +141,7 @@ class SalespersonCard extends StatelessWidget {
                 ),
             ],
           ),
-          
+
           const SizedBox(height: 12),
 
           // Content area - either display mode or edit mode
@@ -146,14 +149,20 @@ class SalespersonCard extends StatelessWidget {
             // Edit mode - dropdown
             Obx(() {
               final salesPeople = salesPeopleController.activeSalesPeople;
-              
+
+              // Deduplicate by userId using a Set to track seen IDs
+              final seenIds = <String>{};
+              final uniqueSalesPeople = salesPeople
+                  .where((sp) => sp.userId != null && seenIds.add(sp.userId!))
+                  .toList();
+
               // Build dropdown items
               final List<DropdownMenuItem<String>> items = [
                 const DropdownMenuItem(
                   value: 'none',
                   child: Text('-- Remove Assignment --'),
                 ),
-                ...salesPeople.map((sp) {
+                ...uniqueSalesPeople.map((sp) {
                   return DropdownMenuItem(
                     value: sp.userId,
                     child: Text(sp.name),
@@ -161,11 +170,19 @@ class SalespersonCard extends StatelessWidget {
                 }),
               ];
 
+              // Ensure selected value exists in items, otherwise use null
+              final validValue = (selectedSalesPersonId == null ||
+                      selectedSalesPersonId == 'none' ||
+                      uniqueSalesPeople
+                          .any((sp) => sp.userId == selectedSalesPersonId))
+                  ? selectedSalesPersonId
+                  : null;
+
               return Column(
                 children: [
                   AppDropdownMenu<String>(
                     label: 'Select Salesperson',
-                    value: selectedSalesPersonId,
+                    value: validValue,
                     items: items,
                     onChanged: (value) {
                       controller?.updateSelectedSalesPerson(value);
@@ -178,8 +195,8 @@ class SalespersonCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       TextButton(
-                        onPressed: isLoading 
-                            ? null 
+                        onPressed: isLoading
+                            ? null
                             : () => controller?.cancelEditingSalesPerson(),
                         child: const Text('Cancel'),
                       ),
