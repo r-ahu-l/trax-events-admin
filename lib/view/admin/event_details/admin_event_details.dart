@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/admin_controllers/admin_event_details_controllers/admin_event_details_controller.dart';
 import 'package:trax_admin_portal/features/admin/admin_guests_management/view/admin_guest_list.dart';
+import 'package:trax_admin_portal/features/super_admin/super_admin_events/widgets/blocked_event_banner.dart';
 import 'package:trax_admin_portal/helper/screen_size.dart';
 import 'package:trax_admin_portal/models/event.dart';
 import 'package:trax_admin_portal/models/menu_item.dart';
@@ -40,7 +41,9 @@ class _AdminEventDetailsState extends State<AdminEventDetails> {
   late final AdminEventDetailsController controller;
   late final AuthController authController;
   bool isLoading = true;
-  bool get isReadOnly => authController.isSalesPerson;
+  bool get isReadOnly =>
+      authController.isSalesPerson ||
+      (controller.event.value?.isDisabled ?? false);
 
   @override
   void initState() {
@@ -96,6 +99,19 @@ class _AdminEventDetailsState extends State<AdminEventDetails> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Show blocked event banner if event is disabled
+            if (evt.isDisabled ?? false) ...[
+              BlockedEventBanner(
+                eventId: evt.eventId!,
+                eventName: evt.name,
+                onUnblocked: () {
+                  // Reload the event after unblocking
+                  controller.loadEvent(widget.eventId);
+                },
+              ),
+              const SizedBox(height: 24),
+            ],
+
             // EventDetailsHeader(
             //   title: evt.name,
             //   status: evt.status,
@@ -117,7 +133,7 @@ class _AdminEventDetailsState extends State<AdminEventDetails> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 920;
-                
+
                 if (isNarrow) {
                   // Stack vertically on smaller screens
                   return Column(
@@ -137,7 +153,7 @@ class _AdminEventDetailsState extends State<AdminEventDetails> {
                     ],
                   );
                 }
-                
+
                 // Side by side on larger screens
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -167,25 +183,25 @@ class _AdminEventDetailsState extends State<AdminEventDetails> {
               },
             ),
             const SizedBox(height: 24),
-            
+
             // Only show analytics for events in the user's organization
             Obx(() {
               final authController = Get.find<AuthController>();
               final userOrgId = authController.organisationId.value;
               final eventOrgId = controller.event.value?.organisationId;
               final isSuperAdmin = authController.isSuperAdmin;
-              
+
               // Show analytics if:
               // 1. User is super admin (can view all events), OR
               // 2. User's org matches event's org (regular admin/sales viewing their org's event)
               final canViewAnalytics = isSuperAdmin || userOrgId == eventOrgId;
-              
+
               print('🔍 Analytics visibility check:');
               print('  - User is super admin: $isSuperAdmin');
               print('  - User org ID: $userOrgId');
               print('  - Event org ID: $eventOrgId');
               print('  - Can view analytics: $canViewAnalytics');
-              
+
               if (!canViewAnalytics) {
                 return Container(
                   padding: const EdgeInsets.all(18),
@@ -211,7 +227,7 @@ class _AdminEventDetailsState extends State<AdminEventDetails> {
                   ),
                 );
               }
-              
+
               return EventAnalyzerCard(
                 eventId: widget.eventId,
                 isReadOnly: isReadOnly,
@@ -1337,9 +1353,7 @@ class MenuSelectionCard extends StatelessWidget {
     final bool isVeg = ftLabel.toLowerCase() == 'veg' || _isVegByCategory(item);
 
     final price = item.price;
-    final double p = (price == null)
-        ? 0.0
-        : (price.toDouble());
+    final double p = (price == null) ? 0.0 : (price.toDouble());
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1812,8 +1826,7 @@ class _MenuAndItemsDialogState extends State<MenuAndItemsDialog> {
   Widget build(BuildContext context) {
     final menus = widget.controller.availableMenus;
 
-    String norm(String s) =>
-        s.replaceAll(RegExp(r'[\s_\-]'), '').toLowerCase();
+    String norm(String s) => s.replaceAll(RegExp(r'[\s_\-]'), '').toLowerCase();
 
     // LEFT menu categories based on current menu
     final allCategories = _items
@@ -2376,9 +2389,7 @@ class _MenuAndItemsDialogState extends State<MenuAndItemsDialog> {
                         ),
 
                         const SizedBox(width: 20),
-                        Container(
-                            width: 1,
-                            color: const Color(0xFFE5E7EB)),
+                        Container(width: 1, color: const Color(0xFFE5E7EB)),
                         const SizedBox(width: 20),
 
                         // ================= RIGHT HALF (After selection) =================
@@ -3115,14 +3126,14 @@ class DemographicSelectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPhone = ScreenSize.isPhone(context);
     final isTablet = ScreenSize.isTablet(context);
-    
+
     final cardPadding = isPhone ? 16.0 : (isTablet ? 18.0 : 20.0);
     final borderRadius = isPhone ? 12.0 : (isTablet ? 14.0 : 16.0);
     final titleFontSize = isPhone ? 14.0 : 15.0;
     final bodyFontSize = isPhone ? 12.0 : 13.0;
     final subtitleFontSize = isPhone ? 13.0 : 14.0;
     final descFontSize = isPhone ? 11.0 : 12.0;
-    
+
     return Obx(() {
       final questions = controller.availableQuestionSets;
       final selectedId = controller.selectedDemographicSetId.value;
@@ -3242,9 +3253,9 @@ class DemographicSelectionCard extends StatelessWidget {
 class EventAnalyzerCard extends StatefulWidget {
   final String eventId;
   final bool isReadOnly;
-  
+
   const EventAnalyzerCard({
-    super.key, 
+    super.key,
     required this.eventId,
     this.isReadOnly = false,
   });
@@ -3311,9 +3322,10 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
       _error = null;
     });
 
-    print('📊 EventAnalyzerCard: Loading analytics for event ${widget.eventId}');
+    print(
+        '📊 EventAnalyzerCard: Loading analytics for event ${widget.eventId}');
 
-    try {  
+    try {
       final res = await _svc.getEventAnalytics(eventId: widget.eventId);
       if (!mounted) return;
       print('✅ EventAnalyzerCard: Successfully loaded analytics');
@@ -3335,14 +3347,14 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
   Widget build(BuildContext context) {
     final isPhone = ScreenSize.isPhone(context);
     final isTablet = ScreenSize.isTablet(context);
-    
+
     final cardPadding = isPhone ? 16.0 : (isTablet ? 18.0 : 20.0);
     final borderRadius = isPhone ? 12.0 : (isTablet ? 14.0 : 16.0);
     final titleFontSize = isPhone ? 15.0 : 16.0;
     final subtitleFontSize = isPhone ? 11.0 : 12.0;
     final sectionTitleFontSize = isPhone ? 13.0 : 14.0;
     final bodyFontSize = isPhone ? 12.0 : 13.0;
-    
+
     final inv = _asMap(_data?['invitations']);
     final demo = _asMap(_data?['demographics']);
     final menu = _asMap(_data?['menu']);
@@ -3434,8 +3446,8 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
             const SizedBox(height: 6),
             Text(
               _error!,
-              style:
-                  GoogleFonts.poppins(fontSize: subtitleFontSize, color: Colors.red.shade700),
+              style: GoogleFonts.poppins(
+                  fontSize: subtitleFontSize, color: Colors.red.shade700),
             ),
             const SizedBox(height: 10),
             Align(
@@ -3461,7 +3473,8 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
               children: [
                 _statTile('Invited', totalInv, totalInv, bodyFontSize),
                 _statTile('Emails sent', sent, totalInv, bodyFontSize),
-                _statTile('Demographics done', demoDone, totalInv, bodyFontSize),
+                _statTile(
+                    'Demographics done', demoDone, totalInv, bodyFontSize),
                 _statTile('Menu done', menuDone, totalInv, bodyFontSize),
               ],
             ),
@@ -3476,59 +3489,60 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
               Text(
                 'Analyze responses',
                 style: GoogleFonts.poppins(
-                    fontSize: sectionTitleFontSize, fontWeight: FontWeight.w700),
+                    fontSize: sectionTitleFontSize,
+                    fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
 
               LayoutBuilder(
                 builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 920;
+                  final isNarrow = constraints.maxWidth < 920;
 
-                final demoCard = _analyzerNavCard(
-                  title: 'Demographic analyzer',
-                  subtitle: demoResponses == 0
-                      ? 'No responses yet'
-                      : '$demoResponses responses',
-                  icon: Icons.assignment_outlined,
-                  onTap: () {
-                    context.push(
-                      '/event-details/${widget.eventId}/demographic-analyzer',
+                  final demoCard = _analyzerNavCard(
+                    title: 'Demographic analyzer',
+                    subtitle: demoResponses == 0
+                        ? 'No responses yet'
+                        : '$demoResponses responses',
+                    icon: Icons.assignment_outlined,
+                    onTap: () {
+                      context.push(
+                        '/event-details/${widget.eventId}/demographic-analyzer',
+                      );
+                    },
+                  );
+
+                  final menuCard = _analyzerNavCard(
+                    title: 'Menu items analyzer',
+                    subtitle: menuResponses == 0
+                        ? 'No selections yet'
+                        : '$menuResponses responses',
+                    icon: Icons.restaurant_menu,
+                    onTap: () {
+                      context.push(
+                        '/event-details/${widget.eventId}/menu-analyzer',
+                      );
+                    },
+                  );
+
+                  if (isNarrow) {
+                    return Column(
+                      children: [
+                        demoCard,
+                        const SizedBox(height: 12),
+                        menuCard,
+                      ],
                     );
-                  },
-                );
+                  }
 
-                final menuCard = _analyzerNavCard(
-                  title: 'Menu items analyzer',
-                  subtitle: menuResponses == 0
-                      ? 'No selections yet'
-                      : '$menuResponses responses',
-                  icon: Icons.restaurant_menu,
-                  onTap: () {
-                    context.push(
-                      '/event-details/${widget.eventId}/menu-analyzer',
-                    );
-                  },
-                );
-
-                if (isNarrow) {
-                  return Column(
+                  return Row(
                     children: [
-                      demoCard,
-                      const SizedBox(height: 12),
-                      menuCard,
+                      Expanded(child: demoCard),
+                      const SizedBox(width: 14),
+                      Expanded(child: menuCard),
                     ],
                   );
-                }
-
-                return Row(
-                  children: [
-                    Expanded(child: demoCard),
-                    const SizedBox(width: 14),
-                    Expanded(child: menuCard),
-                  ],
-                );
-              },
-            ),
+                },
+              ),
             ], // End of if (!widget.isReadOnly)
           ],
         ],
@@ -3612,7 +3626,7 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
   Widget _statTile(String label, int value, int total, double labelFontSize) {
     final pct = (total <= 0) ? 0 : (value / total);
     final pctText = total <= 0 ? '—' : '${(pct * 100).round()}%';
-    
+
     final valueFontSize = labelFontSize + 6.0;
     final pctFontSize = labelFontSize;
     final tileWidth = labelFontSize < 13 ? 200.0 : 220.0;

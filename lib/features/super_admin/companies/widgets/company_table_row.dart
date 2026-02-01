@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/controllers/companies_controller.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -11,6 +13,7 @@ import 'package:trax_admin_portal/theme/styled_app_text.dart';
 import 'package:trax_admin_portal/utils/enums/sizes.dart';
 import 'package:trax_admin_portal/utils/navigation/app_routes.dart';
 import 'package:trax_admin_portal/utils/navigation/routes.dart';
+import 'package:trax_admin_portal/widgets/dialogs/dialogs.dart';
 
 /// Table row widget for displaying company information in desktop view
 class CompanyTableRow extends StatelessWidget {
@@ -32,6 +35,7 @@ class CompanyTableRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEven = index.isEven;
+    final isBlocked = company.isDisabled;
 
     return InkWell(
       onTap: () => _handleTap(context),
@@ -39,16 +43,24 @@ class CompanyTableRow extends StatelessWidget {
         padding: AppPadding.symmetric(context,
             horizontalPadding: Sizes.lg, verticalPadding: Sizes.md),
         decoration: BoxDecoration(
-          color: isEven ? Colors.white : AppColors.surfaceCard.withOpacity(0.5),
+          color: isBlocked
+              ? const Color(0xFFFFF3E0) // Light amber/orange for blocked
+              : isEven
+                  ? Colors.white
+                  : AppColors.surfaceCard.withOpacity(0.5),
           border: Border(
             bottom: BorderSide(
               color: AppColors.borderSubtle.withOpacity(0.3),
             ),
+            left: isBlocked
+                ? const BorderSide(
+                    color: Color(0xFFFF9800), width: 3) // Orange left border
+                : BorderSide.none,
           ),
         ),
         child: Row(
           children: [
-            // Company Name
+            // Company Name with status
             _buildCompanyName(context),
 
             // Salesperson
@@ -72,6 +84,8 @@ class CompanyTableRow extends StatelessWidget {
   }
 
   Widget _buildCompanyName(BuildContext context) {
+    final isBlocked = company.isDisabled;
+
     return Expanded(
       flex: 3,
       child: Row(
@@ -80,7 +94,9 @@ class CompanyTableRow extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
+              color: isBlocked
+                  ? const Color(0xFFFFE0B2) // Light orange
+                  : AppColors.primary.withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Center(
@@ -89,7 +105,9 @@ class CompanyTableRow extends StatelessWidget {
                 company.companyName.isNotEmpty
                     ? company.companyName[0].toUpperCase()
                     : '?',
-                color: AppColors.primary,
+                color: isBlocked
+                    ? const Color(0xFFE65100)
+                    : AppColors.primary, // Dark orange
                 weight: FontWeight.w600,
               ),
             ),
@@ -100,9 +118,30 @@ class CompanyTableRow extends StatelessWidget {
               context,
               company.companyName,
               weight: FontWeight.w500,
+              color: isBlocked ? const Color(0xFFE65100) : null, // Dark orange
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (isBlocked) ...[
+            AppSpacing.horizontalSm(context),
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm(context),
+                vertical: AppSpacing.xxs(context),
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFE0B2), // Light orange
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: const Color(0xFFFF9800)), // Orange
+              ),
+              child: AppText.styledBodySmall(
+                context,
+                'BLOCKED',
+                color: const Color(0xFFE65100), // Dark orange
+                weight: FontWeight.w600,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -237,12 +276,38 @@ class CompanyTableRow extends StatelessWidget {
   }
 
   Widget _buildActions(BuildContext context) {
+    final isBlocked = company.isDisabled;
+
     return SizedBox(
-      width: 80,
-      child: IconButton(
-        icon: const Icon(Icons.arrow_forward, size: 20),
-        onPressed: () => _handleAction(context),
-        tooltip: 'View Details',
+      width: 120,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          // Block/Unblock button (super admin only)
+          if (authController.isSuperAdmin) ...[
+            IconButton(
+              icon: Icon(
+                isBlocked ? Icons.lock_open : Icons.block,
+                size: 20,
+                color: isBlocked
+                    ? const Color(0xFF4CAF50)
+                    : const Color(0xFFFF9800), // Green : Orange
+              ),
+              onPressed: () => isBlocked
+                  ? _showUnblockConfirmation(context)
+                  : _showBlockConfirmation(context),
+              tooltip:
+                  isBlocked ? 'Unblock Organisation' : 'Block Organisation',
+            ),
+            AppSpacing.horizontalXs(context),
+          ],
+          // View details button
+          IconButton(
+            icon: const Icon(Icons.arrow_forward, size: 20),
+            onPressed: () => _handleAction(context),
+            tooltip: 'View Details',
+          ),
+        ],
       ),
     );
   }
@@ -281,5 +346,29 @@ class CompanyTableRow extends StatelessWidget {
     } catch (e) {
       print('Error fetching organisation: $e');
     }
+  }
+
+  void _showBlockConfirmation(BuildContext context) {
+    final controller = Get.find<CompaniesController>();
+    Dialogs.showConfirmationDialog(
+      context,
+      'Are you sure you want to block "${company.companyName}"?\n\nThis will prevent the organization from logging in and disable all host and admin users in this organization.',
+      () async {
+        await controller.blockOrganisation(company.organisationId);
+      },
+      title: 'Block Organization',
+    );
+  }
+
+  void _showUnblockConfirmation(BuildContext context) {
+    final controller = Get.find<CompaniesController>();
+    Dialogs.showConfirmationDialog(
+      context,
+      'Are you sure you want to unblock "${company.companyName}"?\n\nThis will re-enable all host and admin users in this organization.',
+      () async {
+        await controller.unblockOrganisation(company.organisationId);
+      },
+      title: 'Unblock Organization',
+    );
   }
 }

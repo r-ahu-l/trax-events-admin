@@ -1,6 +1,8 @@
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
+import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
 import 'package:trax_admin_portal/models/event.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
 import 'package:trax_admin_portal/utils/enums/event_status.dart';
@@ -13,6 +15,10 @@ class EventListController extends GetxController {
   FirestoreServices firestoreServices = Get.find<FirestoreServices>();
   StorageServices storageServices = Get.find<StorageServices>();
   AuthController authController = Get.find<AuthController>();
+  CloudFunctionsService cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
+  SnackbarMessageController snackbarController =
+      Get.find<SnackbarMessageController>();
   var isLoading = true.obs;
   RxList<Event> events = <Event>[].obs;
   RxList<Event> filteredEvents = <Event>[].obs;
@@ -218,6 +224,62 @@ class EventListController extends GetxController {
     sortEvents(SortType.dateNewest);
     if (selectedEvent.value?.eventId == event.eventId) {
       selectedEvent.value = event;
+    }
+  }
+
+  /// Blocks an event (only super admins can call this)
+  Future<void> blockEvent(String eventId) async {
+    try {
+      await cloudFunctionsService.blockEvent(eventId);
+
+      // Update local event lists to reflect the block
+      final updatedEvents = await firestoreServices.getAllEvents(
+        authController.organisationId.value!,
+      );
+      events.assignAll(
+        await Future.wait(
+            updatedEvents.map((e) => storageServices.loadImage(e))),
+      );
+      filteredEvents.assignAll(events);
+
+      // Reapply current sort to maintain list order
+      sortEvents(SortType.dateNewest);
+
+      snackbarController.showSuccessMessage('Event blocked successfully');
+      print('✅ Event blocked: $eventId');
+    } catch (e) {
+      print('❌ Error blocking event: $e');
+      snackbarController
+          .showErrorMessage('Failed to block event: ${e.toString()}');
+      rethrow;
+    }
+  }
+
+  /// Unblocks an event (only super admins can call this)
+  Future<void> unblockEvent(String eventId) async {
+    try {
+      await cloudFunctionsService.unblockEvent(eventId);
+
+      // Update local event lists to reflect the unblock
+      final updatedEvents = await firestoreServices.getAllEvents(
+        authController.organisationId.value!,
+      );
+      events.assignAll(
+        await Future.wait(
+            updatedEvents.map((e) => storageServices.loadImage(e))),
+      );
+      filteredEvents.assignAll(events);
+
+      // Reapply current sort to maintain list order
+      sortEvents(SortType.dateNewest);
+
+      snackbarController.showSuccessMessage('Event unblocked successfully');
+      print('✅ Event unblocked: $eventId');
+    } catch (e) {
+      print('❌ Error unblocking event: $e');
+      snackbarController
+          .showErrorMessage('Failed to unblock event: ${e.toString()}');
+      rethrow;
     }
   }
 

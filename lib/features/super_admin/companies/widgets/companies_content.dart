@@ -6,6 +6,7 @@ import 'package:trax_admin_portal/features/super_admin/companies/controllers/com
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/company_card.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/company_table_row.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
+import 'package:trax_admin_portal/helper/screen_size.dart';
 import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
 import 'package:trax_admin_portal/theme/app_colors.dart';
 import 'package:trax_admin_portal/theme/styled_app_text.dart';
@@ -28,7 +29,9 @@ class CompaniesContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return isPhone ? _buildCardList(context) : _buildDataTable(context);
+    // Use card list for phones and tablets, table for desktop
+    final bool useCards = isPhone || ScreenSize.isTablet(context);
+    return useCards ? _buildCardList(context) : _buildDataTable(context);
   }
 
   Widget _buildCardList(BuildContext context) {
@@ -149,7 +152,7 @@ class CompaniesContent extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(width: 80), // Space for actions
+          const SizedBox(width: 120), // Space for actions (increased for block/unblock buttons)
         ],
       ),
     );

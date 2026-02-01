@@ -338,4 +338,86 @@ class CloudFunctionsService extends GetxService {
       rethrow;
     }
   }
+
+  /// Blocks an organization (and all its host/admin users)
+  /// Only super admins can call this
+  Future<Map<String, dynamic>> blockOrganisation(String organisationId) async {
+    return await _toggleBlockStatus(
+      targetType: 'organization',
+      targetId: organisationId,
+      action: 'block',
+    );
+  }
+
+  /// Unblocks an organization (and all its host/admin users)
+  /// Only super admins can call this
+  Future<Map<String, dynamic>> unblockOrganisation(String organisationId) async {
+    return await _toggleBlockStatus(
+      targetType: 'organization',
+      targetId: organisationId,
+      action: 'unblock',
+    );
+  }
+
+  /// Blocks an event
+  /// Only super admins can call this
+  Future<Map<String, dynamic>> blockEvent(String eventId) async {
+    return await _toggleBlockStatus(
+      targetType: 'event',
+      targetId: eventId,
+      action: 'block',
+    );
+  }
+
+  /// Unblocks an event
+  /// Only super admins can call this
+  Future<Map<String, dynamic>> unblockEvent(String eventId) async {
+    return await _toggleBlockStatus(
+      targetType: 'event',
+      targetId: eventId,
+      action: 'unblock',
+    );
+  }
+
+  /// Internal method to toggle block status for organizations or events
+  Future<Map<String, dynamic>> _toggleBlockStatus({
+    required String targetType,
+    required String targetId,
+    required String action,
+  }) async {
+    try {
+      final callable = _functions.httpsCallable('toggleBlockStatus');
+
+      final result = await callable.call(<String, dynamic>{
+        'targetType': targetType,
+        'targetId': targetId,
+        'action': action,
+      });
+
+      final data = result.data;
+      if (data is Map) {
+        return Map<String, dynamic>.from(data);
+      }
+      return {'success': true};
+    } on FirebaseFunctionsException catch (e) {
+      print('Firebase Functions Error: ${e.code} - ${e.message}');
+      print('Details: ${e.details}');
+
+      switch (e.code) {
+        case 'unauthenticated':
+          throw Exception('Please sign in to perform this action');
+        case 'permission-denied':
+          throw Exception('Only super admins can block/unblock ${targetType}s');
+        case 'not-found':
+          throw Exception('${targetType.capitalize} not found');
+        case 'invalid-argument':
+          throw Exception('Invalid request parameters');
+        default:
+          throw Exception('Failed to $action $targetType: ${e.message ?? e.code}');
+      }
+    } catch (e) {
+      print('Error toggling block status: $e');
+      rethrow;
+    }
+  }
 }

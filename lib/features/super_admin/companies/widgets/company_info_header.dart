@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/assign_free_credits_dialog.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/blocked_organisation_banner.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/company_header.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/events_stats_card.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/salesperson_card.dart';
@@ -106,6 +107,21 @@ class _CompanyInfoHeaderState extends State<CompanyInfoHeader> {
                   ),
                 ),
               ),
+
+            // Blocked Organization Banner
+            if (widget.companySummary.isDisabled) ...[
+              BlockedOrganisationBanner(
+                organisationId: widget.companySummary.organisationId,
+                companyName: widget.companySummary.companyName,
+                onUnblocked: () async {
+                  // Refresh the company summary after unblocking
+                  if (widget.controller != null) {
+                    await widget.controller!.refreshCompanySummary();
+                  }
+                },
+              ),
+              AppSpacing.verticalMd(context),
+            ],
 
             // Company header
             CompanyHeader(companyName: widget.companySummary.companyName),

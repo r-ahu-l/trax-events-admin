@@ -102,13 +102,13 @@ class _CompaniesFiltersState extends State<CompaniesFilters> {
 
         // Salesperson filter (hidden for salespeople)
         if (!_authController.isSalesPerson) ...[
-          AppSpacing.horizontalMd(context),
+          SizedBox(width: AppSpacing.md(context)),
           Expanded(
             child: _buildSalespersonDropdown(context),
           ),
         ],
 
-        AppSpacing.horizontalMd(context),
+        SizedBox(width: AppSpacing.md(context)),
 
         // Clear filters button
         _buildClearFiltersButton(context),

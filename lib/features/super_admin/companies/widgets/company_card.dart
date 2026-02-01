@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/controllers/companies_controller.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -10,6 +12,7 @@ import 'package:trax_admin_portal/theme/styled_app_text.dart';
 import 'package:trax_admin_portal/utils/enums/sizes.dart';
 import 'package:trax_admin_portal/utils/navigation/app_routes.dart';
 import 'package:trax_admin_portal/utils/navigation/routes.dart';
+import 'package:trax_admin_portal/widgets/dialogs/dialogs.dart';
 
 /// Card widget for displaying company information in mobile view
 class CompanyCard extends StatelessWidget {
@@ -28,11 +31,17 @@ class CompanyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isBlocked = company.isDisabled;
+    
     return Card(
       margin: EdgeInsets.only(bottom: AppSpacing.sm(context)),
       elevation: 2,
+      color: isBlocked ? const Color(0xFFFFF3E0) : null, // Light amber/orange for blocked
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
+        side: isBlocked 
+            ? const BorderSide(color: Color(0xFFFF9800), width: 2) // Orange border
+            : BorderSide.none,
       ),
       child: InkWell(
         onTap: () => _handleTap(context),
@@ -42,7 +51,7 @@ class CompanyCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Company name with avatar
+              // Company name with avatar and status
               _buildHeader(context),
               AppSpacing.verticalMd(context),
               const Divider(height: 1),
@@ -55,6 +64,11 @@ class CompanyCard extends StatelessWidget {
               AppSpacing.verticalXs(context),
               // Purchased and Remaining events row
               _buildPurchasedAndRemainingRow(context),
+              // Action buttons for super admin
+              if (authController.isSuperAdmin) ...[
+                AppSpacing.verticalSm(context),
+                _buildActionButtons(context),
+              ],
             ],
           ),
         ),
@@ -63,13 +77,17 @@ class CompanyCard extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context) {
+    final isBlocked = company.isDisabled;
+    
     return Row(
       children: [
         Container(
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: AppColors.primary.withOpacity(0.1),
+            color: isBlocked 
+                ? const Color(0xFFFFE0B2) // Light orange
+                : AppColors.primary.withOpacity(0.1),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Center(
@@ -78,18 +96,42 @@ class CompanyCard extends StatelessWidget {
               company.companyName.isNotEmpty
                   ? company.companyName[0].toUpperCase()
                   : '?',
-              color: AppColors.primary,
+              color: isBlocked ? const Color(0xFFE65100) : AppColors.primary, // Dark orange
               weight: FontWeight.w700,
             ),
           ),
         ),
         AppSpacing.horizontalSm(context),
         Expanded(
-          child: AppText.styledBodyMedium(
-            context,
-            company.companyName,
-            color: AppColors.primary,
-            weight: FontWeight.w600,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppText.styledBodyMedium(
+                context,
+                company.companyName,
+                color: AppColors.primary,
+                weight: FontWeight.w600,
+              ),
+              if (isBlocked) ...[
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFE0B2), // Light orange
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFF9800)), // Orange
+                  ),
+                  child: const Text(
+                    'BLOCKED',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFE65100), // Dark orange
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         Icon(
@@ -282,6 +324,65 @@ class CompanyCard extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildActionButtons(BuildContext context) {
+    final controller = Get.find<CompaniesController>();
+    final isBlocked = company.isDisabled;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        if (isBlocked)
+          Flexible(
+            child: OutlinedButton.icon(
+              onPressed: () => _showUnblockConfirmation(context, controller),
+              icon: const Icon(Icons.lock_open, size: 16),
+              label: const Text('Unblock'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF2E7D32), // Dark green
+                side: const BorderSide(color: Color(0xFF4CAF50)), // Green
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              ),
+            ),
+          )
+        else
+          Flexible(
+            child: OutlinedButton.icon(
+              onPressed: () => _showBlockConfirmation(context, controller),
+              icon: const Icon(Icons.block, size: 16),
+              label: const Text('Block'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFE65100), // Dark orange
+                side: const BorderSide(color: Color(0xFFFF9800)), // Orange
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _showBlockConfirmation(BuildContext context, CompaniesController controller) {
+    Dialogs.showConfirmationDialog(
+      context,
+      'Are you sure you want to block "${company.companyName}"?\n\nThis will prevent the organization from logging in and disable all host and admin users in this organization.',
+      () async {
+        await controller.blockOrganisation(company.organisationId);
+      },
+      title: 'Block Organization',
+    );
+  }
+
+  void _showUnblockConfirmation(BuildContext context, CompaniesController controller) {
+    Dialogs.showConfirmationDialog(
+      context,
+      'Are you sure you want to unblock "${company.companyName}"?\n\nThis will allow the organization to log in again and re-enable all host and admin users.',
+      () async {
+        await controller.unblockOrganisation(company.organisationId);
+      },
+      title: 'Unblock Organization',
     );
   }
 

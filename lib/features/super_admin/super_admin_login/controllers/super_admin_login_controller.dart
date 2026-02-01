@@ -49,7 +49,7 @@ class SuperAdminLoginController extends GetxController {
       }
 
       // Load user profile to get role and organization
-      await _authController.loadUserProfile();
+      await _authController.loadUserProfile(currentUser);
 
       // Check if user is verified
       if (!currentUser.emailVerified) {
@@ -82,7 +82,7 @@ class SuperAdminLoginController extends GetxController {
       }
     } catch (e) {
       String errorMessage = 'An error occurred during login.';
-      
+
       if (e.toString().contains('user-not-found')) {
         errorMessage = 'No account found with this email.';
       } else if (e.toString().contains('wrong-password')) {
@@ -92,7 +92,7 @@ class SuperAdminLoginController extends GetxController {
       } else if (e.toString().contains('too-many-requests')) {
         errorMessage = 'Too many failed attempts. Please try again later.';
       }
-      
+
       _snackbarController.showErrorMessage(errorMessage);
       print('❌ Super admin login error: $e');
     } finally {
@@ -102,11 +102,10 @@ class SuperAdminLoginController extends GetxController {
 
   /// Validates the form fields
   void validateForm(String email, String password) {
-    final emailValid = email.trim().isNotEmpty && 
-                      email.contains('@') && 
-                      email.contains('.');
+    final emailValid =
+        email.trim().isNotEmpty && email.contains('@') && email.contains('.');
     final passwordValid = password.trim().isNotEmpty;
-    
+
     isFormValid.value = emailValid && passwordValid;
   }
 

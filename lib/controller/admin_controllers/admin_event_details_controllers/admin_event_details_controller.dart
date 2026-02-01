@@ -21,8 +21,8 @@ import 'dart:math' as math;
 
 class AdminEventDetailsController {
   final VenuesController _venuesController = Get.find<VenuesController>();
-  final OrganisationController _organisationController =
-      Get.find<OrganisationController>();
+  // OrganisationController is optional for super admins/sales persons
+  OrganisationController? _organisationController;
   final AuthController _authController = Get.find<AuthController>();
 
   final Rxn<Event> event = Rxn<Event>();
@@ -62,7 +62,15 @@ class AdminEventDetailsController {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
       _eventSubscription;
 
-  AdminEventDetailsController();
+  AdminEventDetailsController() {
+    // Try to get OrganisationController if it exists (for regular admins)
+    // Super admins and sales persons may not have it
+    try {
+      _organisationController = Get.find<OrganisationController>();
+    } catch (_) {
+      _organisationController = null;
+    }
+  }
 
   FoodType? _parseFoodType(dynamic v) {
     if (v == null) return null;
@@ -216,21 +224,45 @@ class AdminEventDetailsController {
         return;
       }
 
-      final uid = user.uid;
-      final snap = await FirebaseFirestore.instance
-          .collection('demographicQuestionSets')
-          .where('userId', isEqualTo: uid)
-          .where('isDisabled', isEqualTo: false)
-          .get();
-
       final list = <QuestionSet>[];
-      for (final d in snap.docs) {
-        try {
-          final qs =
-              QuestionSet.fromDoc(d as DocumentSnapshot<Map<String, dynamic>>);
-          if (qs.questionSetId.trim().isEmpty) continue;
-          list.add(qs);
-        } catch (_) {}
+
+      // For super admins or sales persons viewing another org's event,
+      // load question sets by the event's organisation ID
+      if (_authController.isSuperAdmin || _authController.isSalesPerson) {
+        final eventOrgId = event.value?.organisationId;
+        if (eventOrgId != null && eventOrgId.isNotEmpty) {
+          final snap = await FirebaseFirestore.instance
+              .collection('demographicQuestionSets')
+              .where('organisationId', isEqualTo: eventOrgId)
+              .where('isDisabled', isEqualTo: false)
+              .get();
+
+          for (final d in snap.docs) {
+            try {
+              final qs = QuestionSet.fromDoc(
+                  d as DocumentSnapshot<Map<String, dynamic>>);
+              if (qs.questionSetId.trim().isEmpty) continue;
+              list.add(qs);
+            } catch (_) {}
+          }
+        }
+      } else {
+        // For regular users (hosts/admins), load by userId
+        final uid = user.uid;
+        final snap = await FirebaseFirestore.instance
+            .collection('demographicQuestionSets')
+            .where('userId', isEqualTo: uid)
+            .where('isDisabled', isEqualTo: false)
+            .get();
+
+        for (final d in snap.docs) {
+          try {
+            final qs = QuestionSet.fromDoc(
+                d as DocumentSnapshot<Map<String, dynamic>>);
+            if (qs.questionSetId.trim().isEmpty) continue;
+            list.add(qs);
+          } catch (_) {}
+        }
       }
 
       availableQuestionSets.assignAll(list);
@@ -255,8 +287,21 @@ class AdminEventDetailsController {
 
   Future<void> _loadOrganisation(String organisationId) async {
     try {
-      organisation = _organisationController.getOrganisation();
-    } catch (_) {
+      // For regular admins, get from controller
+      if (_organisationController != null) {
+        organisation = _organisationController!.getOrganisation();
+      } else {
+        // For super admins/sales persons, load from Firestore
+        final doc = await FirebaseFirestore.instance
+            .collection('organisations')
+            .doc(organisationId)
+            .get();
+        if (doc.exists) {
+          organisation = Organisation.fromFirestore(doc);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading organisation: $e');
       organisation = null;
     }
   }

@@ -5,6 +5,7 @@ import 'package:trax_admin_portal/controller/common_controllers/event_controller
 import 'package:trax_admin_portal/controller/common_controllers/event_list_controller.dart';
 import 'package:trax_admin_portal/controller/common_controllers/list_of_events_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/venues_controller.dart';
+import 'package:trax_admin_portal/features/super_admin/super_admin_events/widgets/super_admin_event_card.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/helper/screen_size.dart';
@@ -14,7 +15,6 @@ import 'package:trax_admin_portal/utils/enums/sizes.dart';
 import 'package:trax_admin_portal/utils/enums/user_type.dart';
 import 'package:trax_admin_portal/utils/navigation/app_routes.dart';
 import 'package:trax_admin_portal/utils/navigation/routes.dart';
-import 'package:trax_admin_portal/view/common/widgets/event_card.dart';
 import 'package:trax_admin_portal/widgets/no_events_state.dart';
 
 /// A widget that displays a scrollable list of events using EventCard widgets.
@@ -82,7 +82,7 @@ class _SuperAdminListOfEventsState extends State<SuperAdminListOfEvents> {
 
       if (controller.filteredEvents.isEmpty) {
         final isPhone = ScreenSize.isPhone(context);
-        
+
         return SizedBox(
           height: 300,
           child: Center(
@@ -136,8 +136,9 @@ class _SuperAdminListOfEventsState extends State<SuperAdminListOfEvents> {
               }
 
               return Padding(
+                key: ValueKey(event.eventId), // Unique key for each event
                 padding: AppPadding.bottom(context, paddingType: Sizes.xxs),
-                child: EventCard(
+                child: SuperAdminEventCard(
                   venue: venue,
                   event: event,
                   onTap: () {
@@ -151,7 +152,8 @@ class _SuperAdminListOfEventsState extends State<SuperAdminListOfEvents> {
                         context,
                         urlParam: event.eventId,
                       );
-                    } else if (authController.userRole.value == UserRole.salesPerson) {
+                    } else if (authController.userRole.value ==
+                        UserRole.salesPerson) {
                       pushAndRemoveAllRoute(
                         AppRoute.salesPersonEventDetails,
                         context,
