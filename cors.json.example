@@ -1,0 +1,17 @@
+[
+  {
+    "origin": [
+      "http://localhost",
+      "http://localhost:*",
+      "http://127.0.0.1",
+      "http://127.0.0.1:*",
+      "https://your-app.web.app",
+      "https://your-app.firebaseapp.com",
+      "https://your-domain.app",
+      "https://www.your-domain.app"
+    ],
+    "method": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    "responseHeader": ["Content-Type", "Authorization"],
+    "maxAgeSeconds": 3600
+  }
+]

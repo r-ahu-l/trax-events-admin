@@ -54,3 +54,41 @@ app.*.map.json
 
 # Firebase local CLI/state directory
 .firebase/
+
+# ===== SENSITIVE FILES - DO NOT COMMIT =====
+# Environment variables and configuration
+.env
+.env.*
+!.env.example
+dotenv
+**/dotenv
+assets/dotenv
+functions/.env
+functions/.env.*
+
+# Firebase configuration files with API keys
+firebase_options.dart
+**/firebase_options.dart
+lib/firebase_options.dart
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+**/google-services.json
+**/GoogleService-Info.plist
+
+# CORS configuration (may contain sensitive URLs)
+cors.json
+**/cors.json
+
+# Local properties (Android)
+local.properties
+**/local.properties
+
+# Service account keys and certificates
+**/serviceAccount*.json
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+
+# Stripe and payment keys
+**/stripe_keys.dart
