@@ -10,20 +10,20 @@ import 'package:trax_admin_portal/widgets/app_secondary_button.dart';
 import 'package:trax_admin_portal/widgets/dialogs/app_dialog.dart';
 
 /// Reusable dialog for adding or editing a sales person.
-/// 
+///
 /// This dialog handles both create and update modes:
 /// - **Add Mode**: Empty form, onSubmit creates new sales person
 /// - **Edit Mode**: Pre-filled form, onSubmit updates existing sales person
-/// 
+///
 /// The dialog performs validation and only calls onSubmit callback if valid.
 /// The actual business logic (Firestore operations) is handled by the controller.
-/// 
+///
 /// Note: Sales people are now stored in the 'users' collection with role = salesPerson
 class SalesPersonFormDialog extends StatefulWidget {
   /// Callback when form is submitted successfully.
   /// Receives the UserModel (with role = salesPerson) to be created or updated.
   final Future<void> Function(UserModel salesPerson) onSubmit;
-  
+
   /// Optional: Existing sales person for edit mode.
   /// If null, dialog is in "add" mode.
   final UserModel? salesPerson;
@@ -40,31 +40,31 @@ class SalesPersonFormDialog extends StatefulWidget {
 
 class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
   final _formKey = GlobalKey<FormState>();
-  
+
   // Form controllers
   late TextEditingController _nameController;
   late TextEditingController _emailController;
   late TextEditingController _addressController;
   late TextEditingController _cityController;
-  
+
   // Dropdown values
   String? _selectedState;
   String? _selectedCountry;
-  
+
   bool _isSubmitting = false;
   bool get _isEditMode => widget.salesPerson != null;
 
   @override
   void initState() {
     super.initState();
-    
+
     // Initialize controllers with existing data if in edit mode
     final person = widget.salesPerson;
     _nameController = TextEditingController(text: person?.name ?? '');
     _emailController = TextEditingController(text: person?.email ?? '');
     _addressController = TextEditingController(text: person?.address ?? '');
     _cityController = TextEditingController(text: person?.city ?? '');
-    
+
     // Initialize dropdown values
     _selectedState = person?.state;
     _selectedCountry = person?.country ?? 'United States';
@@ -93,11 +93,11 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
           ? widget.salesPerson!.copyWith(
               name: _nameController.text.trim(),
               email: _emailController.text.trim(),
-              address: _addressController.text.trim().isEmpty 
-                  ? null 
+              address: _addressController.text.trim().isEmpty
+                  ? null
                   : _addressController.text.trim(),
-              city: _cityController.text.trim().isEmpty 
-                  ? null 
+              city: _cityController.text.trim().isEmpty
+                  ? null
                   : _cityController.text.trim(),
               state: _selectedState,
               country: _selectedCountry,
@@ -106,11 +106,11 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
               name: _nameController.text.trim(),
               email: _emailController.text.trim(),
               role: UserRole.salesPerson,
-              address: _addressController.text.trim().isEmpty 
-                  ? null 
+              address: _addressController.text.trim().isEmpty
+                  ? null
                   : _addressController.text.trim(),
-              city: _cityController.text.trim().isEmpty 
-                  ? null 
+              city: _cityController.text.trim().isEmpty
+                  ? null
                   : _cityController.text.trim(),
               state: _selectedState,
               country: _selectedCountry,
@@ -118,7 +118,7 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
 
       // Call the callback (controller handles the actual Firestore operation)
       await widget.onSubmit(salesPerson);
-      
+
       // Close dialog on success
       if (mounted) {
         Navigator.of(context).pop();
@@ -199,16 +199,17 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
                 return null;
               },
             ),
-            
+
             const SizedBox(height: 16),
-            
-            // Email field (required)
+
+            // Email field (required, disabled in edit mode)
             _buildTextField(
               controller: _emailController,
               label: 'Email',
               hint: 'Enter email address',
               icon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
+              enabled: !_isEditMode, // Disable email field in edit mode
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return 'Email is required';
@@ -221,9 +222,9 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
                 return null;
               },
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Address field (optional)
             _buildTextField(
               controller: _addressController,
@@ -232,9 +233,9 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
               icon: Icons.home_outlined,
               required: false,
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // City, State, Country in rows
             Row(
               children: [
@@ -253,14 +254,14 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
                 ),
               ],
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Country dropdown
             _buildCountryDropdown(),
-            
+
             const SizedBox(height: 24),
-            
+
             // Helper text
             AppText.styledBodySmall(
               context,
@@ -292,9 +293,9 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
             onPressed: () => Navigator.of(context).pop(),
             enabled: !_isSubmitting,
           ),
-          
+
           const SizedBox(width: 12),
-          
+
           // Submit button
           AppPrimaryButton(
             text: _isEditMode ? 'Update' : 'Add',
@@ -317,6 +318,7 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
     TextInputType? keyboardType,
     String? Function(String?)? validator,
     bool required = true,
+    bool enabled = true,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,13 +345,18 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
           controller: controller,
           keyboardType: keyboardType,
           validator: validator,
+          enabled: enabled,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(
               fontSize: 14,
               color: AppColors.textMuted,
             ),
-            prefixIcon: Icon(icon, size: 20, color: AppColors.textMuted),
+            prefixIcon: Icon(icon,
+                size: 20,
+                color: enabled
+                    ? AppColors.textMuted
+                    : AppColors.textMuted.withOpacity(0.5)),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: AppColors.borderSubtle),
@@ -357,6 +364,11 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: AppColors.borderSubtle),
+            ),
+            disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide:
+                  BorderSide(color: AppColors.borderSubtle.withOpacity(0.5)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
@@ -371,7 +383,9 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
               borderSide: BorderSide(color: AppColors.inputError, width: 2),
             ),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: enabled
+                ? Colors.white
+                : AppColors.borderSubtle.withOpacity(0.3),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 12,
@@ -379,13 +393,13 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
           ),
           style: TextStyle(
             fontSize: 14,
-            color: AppColors.primary,
+            color: enabled ? AppColors.primary : AppColors.textMuted,
           ),
         ),
       ],
     );
   }
-  
+
   /// Build state dropdown field
   Widget _buildStateDropdown() {
     return Column(
@@ -406,7 +420,8 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
               fontSize: 14,
               color: AppColors.textMuted,
             ),
-            prefixIcon: Icon(Icons.map_outlined, size: 20, color: AppColors.textMuted),
+            prefixIcon:
+                Icon(Icons.map_outlined, size: 20, color: AppColors.textMuted),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: AppColors.borderSubtle),
@@ -445,7 +460,7 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
       ],
     );
   }
-  
+
   /// Build country dropdown field
   Widget _buildCountryDropdown() {
     return Column(
@@ -466,7 +481,8 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
               fontSize: 14,
               color: AppColors.textMuted,
             ),
-            prefixIcon: Icon(Icons.public_outlined, size: 20, color: AppColors.textMuted),
+            prefixIcon: Icon(Icons.public_outlined,
+                size: 20, color: AppColors.textMuted),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: AppColors.borderSubtle),
