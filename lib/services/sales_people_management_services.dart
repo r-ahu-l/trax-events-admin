@@ -275,38 +275,39 @@ class SalesPeopleManagementServices {
 
   /// Soft deletes a sales person by marking them as disabled.
   /// 
-  /// This method does not permanently delete the document, but sets
-  /// isDisabled to true so they won't appear in normal queries.
+  /// This method uses a cloud function to:
+  /// - Disable the Firebase Auth account
+  /// - Mark the Firestore document as disabled
+  /// 
+  /// This ensures the user cannot log in anymore and won't appear in normal queries.
   /// 
   /// Parameters:
   /// - [salesPersonId]: The userId of the person to delete
   /// 
-  /// Throws [FirebaseException] if the delete operation fails.
+  /// Throws [FirebaseFunctionsException] if the delete operation fails.
   /// Throws [Exception] if the sales person is not found.
   Future<void> deleteSalesPerson(String salesPersonId) async {
     try {
-      final docRef = usersRef.doc(salesPersonId);
-      final docSnap = await docRef.get();
-
-      if (!docSnap.exists) {
-        throw Exception('Sales person not found with ID: $salesPersonId');
-      }
-
-      // Verify it's a sales person
-      final data = docSnap.data()!;
-      if (data['role'] != 'sales_person') {
-        throw Exception('User is not a sales person: $salesPersonId');
-      }
-
-      await docRef.update({
-        'isDisabled': true,
-        'modifiedAt': FieldValue.serverTimestamp(),
+      // Call cloud function to disable both Auth and Firestore
+      final callable = FirebaseFunctions.instance.httpsCallable('disableSalesPersonAccount');
+      final result = await callable.call({
+        'salesPersonId': salesPersonId,
       });
 
-      print('Sales person soft deleted successfully: $salesPersonId');
-    } on FirebaseException catch (e) {
-      print('Firestore error deleting sales person: ${e.message}');
-      rethrow;
+      print('Sales person disabled successfully: ${result.data}');
+    } on FirebaseFunctionsException catch (e) {
+      print('Error from cloud function: ${e.message}');
+      
+      // Re-throw with appropriate error message
+      if (e.code == 'not-found') {
+        throw Exception('Sales person not found with ID: $salesPersonId');
+      } else if (e.code == 'invalid-argument') {
+        throw Exception('Invalid sales person: ${e.message}');
+      } else if (e.code == 'permission-denied') {
+        throw Exception('Permission denied: ${e.message}');
+      } else {
+        throw Exception('Failed to disable sales person: ${e.message}');
+      }
     } catch (e) {
       print('Unknown error deleting sales person: $e');
       rethrow;
