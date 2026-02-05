@@ -5,274 +5,143 @@ import { defineSecret } from "firebase-functions/params";
 import * as logger from "firebase-functions/logger";
 import postmark from "postmark";
 
-// Secret for Postmark API
 const POSTMARK_SERVER_TOKEN = defineSecret("POSTMARK_SERVER_TOKEN");
-
-// Email configuration
 const FROM_EMAIL = "developer@trax-event.com";
 const FROM_NAME = "Trax Admin Portal";
 
-/**
- * Cloud function to manage super admin accounts
- * Supports: create, edit, disable/enable, delete (soft delete), reset password operations
- * Only callable by existing super admins
- * 
- * Expected request data:
- * - action: string (required) - "create" | "edit" | "disable" | "delete" | "reset_password"
- * - email: string (required for all actions)
- * - name: string (required for create and edit)
- * - phoneNumber: string (optional for create and edit)
- * - isDisabled: boolean (required for disable action)
- * - isDeleted: boolean (required for delete action)
- * 
- * Returns:
- * - uid: Firebase Auth user ID
- * - message: Success message
- * - action: The action performed
- */
-export const manageSuperAdmin = onCall(
-  { secrets: [POSTMARK_SERVER_TOKEN] },
-  async (request) => {
-    const { auth, data } = request;
+function safeStr(x) {
+  return (x ?? "").toString().trim();
+}
+function emailLower(x) {
+  return safeStr(x).toLowerCase();
+}
 
-    // Security: Only super admins can manage super admin accounts
-    if (!auth) {
-      throw new HttpsError("unauthenticated", "Authentication required");
-    }
+function strictSuperAdminUserDoc({ uid, name, email, createdAt }) {
+  return {
+    userId: uid,
+    name: name ?? null,
+    email: email ?? null,
+    role: "super_admin",
 
-    try {
-      const db = getFirestore();
-      const userDoc = await db.collection("users").doc(auth.uid).get();
+    country: null,
+    isDisabled: false,
 
-      if (!userDoc.exists || userDoc.data()?.role !== "super_admin") {
-        throw new HttpsError(
-          "permission-denied",
-          "Only super admins can manage super admin accounts"
-        );
-      }
-    } catch (error) {
-      logger.error("Error checking admin permissions:", error);
-      throw new HttpsError("internal", "Failed to verify permissions");
-    }
+    managedByOrgIds: null,
+    organisationId: null,
+    refCode: null,
 
-    // Validate action
-    const { action, email } = data;
+    createdAt: createdAt ?? FieldValue.serverTimestamp(),
+    modifiedAt: FieldValue.serverTimestamp(),
+  };
+}
 
-    if (!action || typeof action !== "string") {
-      throw new HttpsError("invalid-argument", "Valid action is required");
-    }
-
-    const validActions = ["create", "edit", "disable", "delete", "reset_password"];
-    if (!validActions.includes(action)) {
-      throw new HttpsError(
-        "invalid-argument",
-        `Invalid action. Must be one of: ${validActions.join(", ")}`
-      );
-    }
-
-    if (!email || typeof email !== "string") {
-      throw new HttpsError("invalid-argument", "Valid email is required");
-    }
-
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      throw new HttpsError("invalid-argument", "Invalid email format");
-    }
-
-    const authService = getAuth();
-    const db = getFirestore();
-
-    try {
-      // Handle different actions
-      switch (action) {
-        case "create":
-          return await handleCreate(authService, db, data);
-        case "edit":
-          return await handleEdit(authService, db, data);
-        case "disable":
-          return await handleDisable(authService, db, data);
-        case "delete":
-          return await handleDelete(db, data);
-        case "reset_password":
-          return await handleResetPassword(authService, db, data);
-        default:
-          throw new HttpsError("invalid-argument", "Invalid action");
-      }
-    } catch (error) {
-      logger.error(`Error in manageSuperAdmin (${action}):`, error);
-
-      // Handle specific Firebase Auth errors
-      if (error.code === "auth/email-already-exists") {
-        throw new HttpsError(
-          "already-exists",
-          "An account with this email already exists"
-        );
-      }
-
-      if (error.code === "auth/invalid-email") {
-        throw new HttpsError("invalid-argument", "Invalid email format");
-      }
-
-      if (error.code === "auth/operation-not-allowed") {
-        throw new HttpsError(
-          "failed-precondition",
-          "Email/password accounts are not enabled"
-        );
-      }
-
-      if (error.code === "auth/user-not-found") {
-        throw new HttpsError("not-found", "User not found");
-      }
-
-      // Rethrow HttpsError as is
-      if (error instanceof HttpsError) {
-        throw error;
-      }
-
-      throw new HttpsError(
-        "internal",
-        `Failed to ${action} super admin account: ${error.message}`
-      );
-    }
+// Only super admins can manage super admins (based on Firestore role)
+async function requireCallerIsSuperAdmin(db, uid) {
+  const snap = await db.collection("users").doc(uid).get();
+  if (!snap.exists) {
+    throw new HttpsError("permission-denied", "User profile not found.");
   }
-);
+  const role = safeStr(snap.data()?.role);
+  if (role !== "super_admin") {
+    throw new HttpsError("permission-denied", "Only super admins can manage super admin accounts");
+  }
+}
 
-/**
- * Handle CREATE action - creates new super admin
- */
 async function handleCreate(authService, db, data) {
-  const { email, name } = data;
+  const email = emailLower(data.email);
+  const name = safeStr(data.name);
 
-  if (!name || typeof name !== "string") {
-    throw new HttpsError("invalid-argument", "Valid name is required for create");
-  }
+  if (!email) throw new HttpsError("invalid-argument", "Valid email is required");
+  if (!name) throw new HttpsError("invalid-argument", "Valid name is required for create");
 
-  // Get Postmark token
   const token = (POSTMARK_SERVER_TOKEN.value() || "").trim();
   if (!token) {
-    throw new HttpsError(
-      "failed-precondition",
-      "POSTMARK_SERVER_TOKEN missing/empty at runtime."
-    );
+    throw new HttpsError("failed-precondition", "POSTMARK_SERVER_TOKEN missing/empty at runtime.");
   }
-
   const postmarkClient = new postmark.ServerClient(token);
 
   let userRecord;
-  let resetLink;
   let isExistingUser = false;
 
+  // 1) Get or create Auth user
   try {
-    // Check if user already exists
-    const existingUser = await authService.getUserByEmail(email);
-    logger.info(`User already exists with email: ${email}`);
-
-    userRecord = existingUser;
+    userRecord = await authService.getUserByEmail(email);
     isExistingUser = true;
+    logger.info(`Auth user exists: ${userRecord.uid}`);
 
-    // Update their custom claims to include super admin role
-    await authService.setCustomUserClaims(existingUser.uid, {
-      role: "super_admin",
-    });
-
-    // Generate password reset link
-    resetLink = await authService.generatePasswordResetLink(email);
-    logger.info(`Password reset link generated for existing user: ${email}`);
-  } catch (userNotFoundError) {
-    // User doesn't exist, create new one
-    logger.info(`Creating new super admin user for: ${email}`);
-
-    // Create Firebase Auth user
-    userRecord = await authService.createUser({
-      email: email,
-      displayName: name,
-      emailVerified: false,
-    });
-
-    logger.info(`Created Firebase Auth user: ${userRecord.uid}`);
-
-    // Set custom claims for role-based access
-    await authService.setCustomUserClaims(userRecord.uid, {
-      role: "super_admin",
-    });
-
-    logger.info(`Set custom claims for user: ${userRecord.uid}`);
-
-    // Generate password reset link
-    resetLink = await authService.generatePasswordResetLink(email);
-    logger.info(`Password reset link generated for: ${email}`);
+    // If this Auth user has a non-super_admin Firestore profile, block promotion
+    const existingUserDoc = await db.collection("users").doc(userRecord.uid).get();
+    if (existingUserDoc.exists) {
+      const existingRole = safeStr(existingUserDoc.data()?.role);
+      if (existingRole && existingRole !== "super_admin") {
+        throw new HttpsError(
+          "failed-precondition",
+          `This email is already used by a non-super-admin account (role: ${existingRole}).`
+        );
+      }
+    }
+  } catch (e) {
+    // If not found in auth, create
+    if (String(e?.code) === "auth/user-not-found" || String(e?.message || "").includes("user-not-found")) {
+      logger.info(`Creating new super admin Auth user for: ${email}`);
+      userRecord = await authService.createUser({
+        email,
+        displayName: name,
+        emailVerified: false,
+      });
+      logger.info(`Created Auth user: ${userRecord.uid}`);
+    } else if (e instanceof HttpsError) {
+      throw e;
+    } else {
+      throw e;
+    }
   }
 
-  // Create Firestore document in users collection
-  const userDocRef = db.collection("users").doc(userRecord.uid);
-  const userData = {
-    docId: userRecord.uid,
-    superAdminId: userRecord.uid,
-    name: name,
-    email: email,
-    phoneNumber: data.phoneNumber || null,
-    role: "super_admin",
-    isDisabled: false,
-    isBlocked: false,
-    createdAt: new Date(),
-    modifiedAt: new Date(),
-  };
+  const uid = userRecord.uid;
 
-  await userDocRef.set(userData, { merge: true });
-  logger.info(`Created/Updated Firestore user document for: ${userRecord.uid}`);
+  // 2) Set custom claims
+  await authService.setCustomUserClaims(uid, { role: "super_admin" });
 
-  // Send email via Postmark
+  // 3) Create / update strict Firestore doc
+  const userRef = db.collection("users").doc(uid);
+  const snap = await userRef.get();
+  const existing = snap.exists ? (snap.data() || {}) : {};
+
+  await userRef.set(
+    strictSuperAdminUserDoc({
+      uid,
+      name,
+      email,
+      createdAt: existing.createdAt,
+    }),
+    { merge: true }
+  );
+
+  // 4) Send password setup email
+  const resetLink = await authService.generatePasswordResetLink(email);
+
   const subject = "Welcome to Trax Admin Portal - Set Up Your Password";
-
   const textBody =
     `Hello ${name},\n\n` +
-    `Your Super Admin account has been created for the Trax Admin Portal. Please click the link below to set up your password:\n\n` +
+    `Your Super Admin account has been created. Set your password here:\n\n` +
     `${resetLink}\n\n` +
     `This link will expire in 1 hour.\n\n` +
-    `Once you've set your password, you'll be able to log in to the admin portal.\n\n` +
     `— ${FROM_NAME}`;
 
   const htmlBody = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
       <h2 style="color: #2563eb;">Welcome to Trax Admin Portal</h2>
       <p>Hello ${name},</p>
-      <p>Your Super Admin account has been created. Please click the button below to set up your password:</p>
-      
+      <p>Please click the button below to set up your password:</p>
       <p style="margin: 24px 0;">
         <a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">
           Set Up Password
         </a>
       </p>
-      
       <p style="color:#6b7280;font-size:14px;">
         If the button doesn't work, copy and paste this link into your browser:<br/>
         <a href="${resetLink}" style="color:#2563eb;">${resetLink}</a>
       </p>
-      
-      <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-      
-      <p>After setting up your password, access the Admin Portal here:</p>
-      
-      <p style="margin: 24px 0;">
-        <a href="https://trax-admin-portal.web.app" style="display:inline-block;padding:12px 24px;background:#10b981;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">
-          Open Admin Portal
-        </a>
-      </p>
-      
-      <p style="color:#6b7280;font-size:14px;">
-        If the button doesn't work, copy and paste this link into your browser:<br/>
-        <a href="https://trax-admin-portal.web.app" style="color:#2563eb;">https://trax-admin-portal.web.app</a>
-      </p>
-      
-      <p style="color:#6b7280;font-size:13px;margin-top:20px;">
-        <strong>Note:</strong> This link will expire in 1 hour for security reasons.
-      </p>
-      
-      <p style="margin-top:24px;">As a Super Admin, you have full access to manage the portal.</p>
-      
-      <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-      
       <p style="color:#6b7280;font-size:12px;">
         — ${FROM_NAME}<br/>
         <a href="mailto:${FROM_EMAIL}" style="color:#2563eb;">${FROM_EMAIL}</a>
@@ -281,28 +150,21 @@ async function handleCreate(authService, db, data) {
   `;
 
   try {
-    const emailResult = await postmarkClient.sendEmail({
-      From: FROM_EMAIL,
+    await postmarkClient.sendEmail({
+      From: `${FROM_NAME} <${FROM_EMAIL}>`,
       To: email,
       Subject: subject,
       TextBody: textBody,
       HtmlBody: htmlBody,
       MessageStream: "outbound",
     });
-
-    logger.info(`Password setup email sent successfully to ${email}`, {
-      messageId: emailResult.MessageID,
-    });
   } catch (emailError) {
     logger.error(`Failed to send email to ${email}:`, emailError);
-    throw new HttpsError(
-      "internal",
-      `Account created but failed to send email: ${emailError.message}`
-    );
+    throw new HttpsError("internal", `Account created but failed to send email: ${emailError.message}`);
   }
 
   return {
-    uid: userRecord.uid,
+    uid,
     message: isExistingUser
       ? "User already exists. Updated to super admin and password setup email sent."
       : "Super admin account created successfully. Password setup email sent.",
@@ -311,295 +173,260 @@ async function handleCreate(authService, db, data) {
   };
 }
 
-/**
- * Handle EDIT action - updates super admin information
- */
 async function handleEdit(authService, db, data) {
-  const { email, name } = data;
+  const email = emailLower(data.email);
+  const name = safeStr(data.name);
 
-  if (!name || typeof name !== "string") {
-    throw new HttpsError("invalid-argument", "Valid name is required for edit");
-  }
+  if (!email) throw new HttpsError("invalid-argument", "Valid email is required");
+  if (!name) throw new HttpsError("invalid-argument", "Valid name is required for edit");
 
-  // Find user by email
   let userRecord;
   try {
     userRecord = await authService.getUserByEmail(email);
-  } catch (error) {
+  } catch (_) {
     throw new HttpsError("not-found", `User with email ${email} not found`);
   }
 
-  // Update Firestore document
-  const userDocRef = db.collection("users").doc(userRecord.uid);
-  const userDoc = await userDocRef.get();
+  const uid = userRecord.uid;
 
-  if (!userDoc.exists) {
-    throw new HttpsError("not-found", "User document not found in Firestore");
-  }
+  const userRef = db.collection("users").doc(uid);
+  const userSnap = await userRef.get();
 
-  if (userDoc.data()?.role !== "super_admin") {
+  if (!userSnap.exists || safeStr(userSnap.data()?.role) !== "super_admin") {
     throw new HttpsError("permission-denied", "User is not a super admin");
   }
 
-  const updateData = {
-    name: name,
-    email: email,
-    modifiedAt: new Date(),
-  };
+  // keep createdAt
+  const existing = userSnap.data() || {};
+  await userRef.set(
+    strictSuperAdminUserDoc({ uid, name, email, createdAt: existing.createdAt }),
+    { merge: true }
+  );
 
-  // Add optional fields if provided
-  if (data.phoneNumber !== undefined) updateData.phoneNumber = data.phoneNumber || null;
-
-  await userDocRef.update(updateData);
-  logger.info(`Updated super admin document for: ${userRecord.uid}`);
-
-  // Update display name in Firebase Auth if changed
-  if (userRecord.displayName !== name) {
-    await authService.updateUser(userRecord.uid, {
-      displayName: name,
-    });
-    logger.info(`Updated display name in Auth for: ${userRecord.uid}`);
+  // Update display name in Auth if changed
+  if ((userRecord.displayName || "") !== name) {
+    await authService.updateUser(uid, { displayName: name });
   }
 
-  return {
-    uid: userRecord.uid,
-    message: "Super admin updated successfully",
-    action: "edit",
-  };
+  return { uid, message: "Super admin updated successfully", action: "edit" };
 }
 
-/**
- * Handle DISABLE action - disables/enables user (prevents login but remains visible)
- */
 async function handleDisable(authService, db, data) {
-  const { email, isDisabled } = data;
+  const email = emailLower(data.email);
+  const isDisabled = data.isDisabled;
 
+  if (!email) throw new HttpsError("invalid-argument", "Valid email is required");
   if (typeof isDisabled !== "boolean") {
     throw new HttpsError("invalid-argument", "isDisabled must be a boolean");
   }
 
-  // Find user by email using Auth
   let userRecord;
   try {
     userRecord = await authService.getUserByEmail(email);
-  } catch (error) {
+  } catch (_) {
     throw new HttpsError("not-found", `User with email ${email} not found`);
   }
 
-  // Update Firestore document
-  const userDocRef = db.collection("users").doc(userRecord.uid);
-  const userDoc = await userDocRef.get();
+  const uid = userRecord.uid;
 
-  if (!userDoc.exists) {
-    throw new HttpsError("not-found", "User document not found in Firestore");
-  }
+  const userRef = db.collection("users").doc(uid);
+  const userSnap = await userRef.get();
 
-  if (userDoc.data()?.role !== "super_admin") {
+  if (!userSnap.exists || safeStr(userSnap.data()?.role) !== "super_admin") {
     throw new HttpsError("permission-denied", "User is not a super admin");
   }
 
-  await userDocRef.update({
-    isDisabled: isDisabled,
-    modifiedAt: new Date(),
-  });
+  const existing = userSnap.data() || {};
 
-  // Also disable/enable the Firebase Auth account to prevent login
-  await authService.updateUser(userRecord.uid, {
-    disabled: isDisabled,
-  });
+  // update strict doc with isDisabled
+  await userRef.set(
+    {
+      ...strictSuperAdminUserDoc({
+        uid,
+        name: existing.name ?? userRecord.displayName ?? null,
+        email,
+        createdAt: existing.createdAt,
+      }),
+      isDisabled: isDisabled,
+      modifiedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  );
 
-  logger.info(`${isDisabled ? "Disabled" : "Enabled"} super admin: ${userRecord.uid}`);
+  // disable/enable Auth
+  await authService.updateUser(uid, { disabled: isDisabled });
 
   return {
-    uid: userRecord.uid,
+    uid,
     message: `Super admin ${isDisabled ? "disabled" : "enabled"} successfully`,
     action: "disable",
-    isDisabled: isDisabled,
+    isDisabled,
   };
 }
 
 /**
- * Handle DELETE action - soft delete in Firestore + remove from Firebase Auth
- * When deleting (isDeleted=true):
- *   - Sets isDeleted flag in Firestore (for record keeping)
- *   - Completely removes user from Firebase Authentication
- * When restoring (isDeleted=false):
- *   - Updates isDeleted flag back to false in Firestore
- *   - Note: Cannot restore Firebase Auth user - they need to be recreated
+ * ✅ Delete/Restore using strict schema:
+ * - isDeleted=true  => disable Auth + delete Firestore users/{uid} doc
+ * - isDeleted=false => enable Auth + recreate Firestore users/{uid} doc (strict)
  */
-async function handleDelete(db, data) {
-  const { email, isDeleted } = data;
+async function handleDelete(authService, db, data) {
+  const email = emailLower(data.email);
+  const isDeleted = data.isDeleted;
 
+  if (!email) throw new HttpsError("invalid-argument", "Valid email is required");
   if (typeof isDeleted !== "boolean") {
     throw new HttpsError("invalid-argument", "isDeleted must be a boolean");
   }
 
-  // Find user by email using Auth
-  const authService = getAuth();
   let userRecord;
   try {
     userRecord = await authService.getUserByEmail(email);
-  } catch (error) {
-    if (isDeleted) {
-      // If deleting and user not found in Auth, that's okay - might already be deleted
-      throw new HttpsError("not-found", `User with email ${email} not found in Authentication`);
-    } else {
-      // If restoring and user not found, throw error
-      throw new HttpsError("not-found", `User with email ${email} not found in Authentication. Cannot restore - user needs to be recreated.`);
-    }
+  } catch (_) {
+    throw new HttpsError("not-found", `User with email ${email} not found in Authentication`);
   }
 
-  // Update Firestore document
-  const userDocRef = db.collection("users").doc(userRecord.uid);
-  const userDoc = await userDocRef.get();
+  const uid = userRecord.uid;
+  const userRef = db.collection("users").doc(uid);
 
-  if (!userDoc.exists) {
-    throw new HttpsError("not-found", "User document not found in Firestore");
-  }
-
-  if (userDoc.data()?.role !== "super_admin") {
-    throw new HttpsError("permission-denied", "User is not a super admin");
-  }
-
-  // Update Firestore with soft delete flag
-  await userDocRef.update({
-    isDeleted: isDeleted,
-    modifiedAt: new Date(),
-  });
-
-  // Handle Firebase Auth deletion/restoration
   if (isDeleted) {
-    // When deleting, completely remove the user from Firebase Authentication
-    await authService.deleteUser(userRecord.uid);
-    logger.info(`Deleted super admin from Firebase Auth: ${userRecord.uid}`);
-  } else {
-    // When restoring, just update Firestore
-    // Note: Cannot restore Firebase Auth user - they would need to be recreated
-    logger.info(`Restored super admin in Firestore (Auth account needs recreation): ${userRecord.uid}`);
+    // Disable auth + remove Firestore doc (so it disappears from list)
+    await authService.updateUser(uid, { disabled: true });
+    await userRef.delete();
+
+    return {
+      uid,
+      message: "Super admin deleted (Auth disabled, Firestore doc removed).",
+      action: "delete",
+      isDeleted: true,
+    };
   }
+
+  // Restore: enable auth + recreate strict Firestore doc
+  await authService.updateUser(uid, { disabled: false });
+  await authService.setCustomUserClaims(uid, { role: "super_admin" });
+
+  const displayName = safeStr(userRecord.displayName) || "Super Admin";
+  await userRef.set(
+    strictSuperAdminUserDoc({
+      uid,
+      name: displayName,
+      email,
+      createdAt: null, // new createdAt on restore
+    }),
+    { merge: true }
+  );
 
   return {
-    uid: userRecord.uid,
-    message: `Super admin ${isDeleted ? "deleted" : "restored"} successfully`,
+    uid,
+    message: "Super admin restored (Auth enabled, Firestore doc recreated).",
     action: "delete",
-    isDeleted: isDeleted,
+    isDeleted: false,
   };
 }
 
-/**
- * Handle RESET_PASSWORD action - sends password reset email to super admin
- */
 async function handleResetPassword(authService, db, data) {
-  const { email } = data;
+  const email = emailLower(data.email);
+  if (!email) throw new HttpsError("invalid-argument", "Valid email is required");
 
-  logger.info(`Resetting password for super admin: ${email}`);
-
-  // Check if user exists
   let userRecord;
   try {
     userRecord = await authService.getUserByEmail(email);
-  } catch (error) {
+  } catch (_) {
     throw new HttpsError("not-found", `User with email ${email} not found`);
   }
 
-  // Verify user is a super admin in Firestore
+  // Verify super admin role exists in Firestore
   const userDocRef = db.collection("users").doc(userRecord.uid);
   const userDoc = await userDocRef.get();
-
-  if (!userDoc.exists) {
-    throw new HttpsError("not-found", "User document not found in Firestore");
-  }
-
-  if (userDoc.data()?.role !== "super_admin") {
+  if (!userDoc.exists || safeStr(userDoc.data()?.role) !== "super_admin") {
     throw new HttpsError("permission-denied", "User is not a super admin");
   }
 
-  const userData = userDoc.data();
-  const name = userData.name || "Admin";
+  const name = safeStr(userDoc.data()?.name) || "Admin";
+  const resetLink = await authService.generatePasswordResetLink(email);
 
-  // Generate password reset link
-  let resetLink;
-  try {
-    resetLink = await authService.generatePasswordResetLink(email);
-    logger.info(`Password reset link generated for: ${email}`);
-  } catch (error) {
-    logger.error("Error generating password reset link:", error);
-    throw new HttpsError(
-      "internal",
-      "Failed to generate password reset link"
-    );
-  }
-
-  // Send email via Postmark
   const token = (POSTMARK_SERVER_TOKEN.value() || "").trim();
   if (!token) {
-    throw new HttpsError(
-      "failed-precondition",
-      "POSTMARK_SERVER_TOKEN is not configured"
-    );
+    throw new HttpsError("failed-precondition", "POSTMARK_SERVER_TOKEN is not configured");
   }
 
   const client = new postmark.ServerClient(token);
-  const subject = "Reset Your Trax Admin Portal Password";
 
-  const textBody =
-    `Hello ${name},\n\n` +
-    `A password reset has been requested for your Trax Admin Portal account. ` +
-    `Please click the link below to reset your password:\n\n` +
-    `${resetLink}\n\n` +
-    `This link will expire in 1 hour.\n\n` +
-    `If you didn't request this password reset, you can safely ignore this email.\n\n` +
-    `— ${FROM_NAME}`;
-
-  const htmlBody = `
-    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-      <h2 style="color: #2563eb;">Reset Your Password</h2>
-      <p>Hello ${name},</p>
-      <p>A password reset has been requested for your Trax Admin Portal account.</p>
-      <p>Please click the button below to reset your password:</p>
-      <p style="margin: 25px 0;">
-        <a href="${resetLink}" 
-           style="background-color: #2563eb; color: white; padding: 12px 24px; 
-                  text-decoration: none; border-radius: 5px; display: inline-block;">
-          Reset Password
-        </a>
-      </p>
-      <p style="color: #666; font-size: 14px;">
-        Or copy and paste this link into your browser:<br>
-        <a href="${resetLink}" style="color: #2563eb;">${resetLink}</a>
-      </p>
-      <p style="color: #666; font-size: 14px;">
-        This link will expire in 1 hour.
-      </p>
-      <p style="color: #999; font-size: 12px; margin-top: 30px;">
-        If you didn't request this password reset, you can safely ignore this email.
-      </p>
-      <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
-      <p style="color: #999; font-size: 12px;">
-        — ${FROM_NAME}
-      </p>
-    </div>
-  `;
-
-  try {
-    await client.sendEmail({
-      From: `${FROM_NAME} <${FROM_EMAIL}>`,
-      To: email,
-      Subject: subject,
-      TextBody: textBody,
-      HtmlBody: htmlBody,
-    });
-
-    logger.info(`Password reset email sent to: ${email}`);
-  } catch (error) {
-    logger.error("Error sending password reset email:", error);
-    throw new HttpsError("internal", "Failed to send password reset email");
-  }
+  await client.sendEmail({
+    From: `${FROM_NAME} <${FROM_EMAIL}>`,
+    To: email,
+    Subject: "Reset Your Trax Admin Portal Password",
+    TextBody: `Hello ${name},\n\nReset your password here:\n${resetLink}\n\n— ${FROM_NAME}`,
+    HtmlBody: `<p>Hello ${name},</p><p><a href="${resetLink}">Reset Password</a></p>`,
+  });
 
   return {
     uid: userRecord.uid,
     message: "Password reset email sent successfully",
     action: "reset_password",
-    email: email,
+    email,
   };
 }
+
+export const manageSuperAdmin = onCall(
+  { secrets: [POSTMARK_SERVER_TOKEN] },
+  async (request) => {
+    const { auth, data } = request;
+
+    if (!auth?.uid) {
+      throw new HttpsError("unauthenticated", "Authentication required");
+    }
+
+    const db = getFirestore();
+    await requireCallerIsSuperAdmin(db, auth.uid);
+
+    const action = safeStr(data?.action);
+    const email = safeStr(data?.email);
+
+    const validActions = ["create", "edit", "disable", "delete", "reset_password"];
+    if (!validActions.includes(action)) {
+      throw new HttpsError("invalid-argument", `Invalid action. Must be one of: ${validActions.join(", ")}`);
+    }
+
+    if (!email) {
+      throw new HttpsError("invalid-argument", "Valid email is required");
+    }
+
+    const emailRegex = /^[\w.+-]+@([\w-]+\.)+[\w-]{2,}$/;
+    if (!emailRegex.test(emailLower(email))) {
+      throw new HttpsError("invalid-argument", "Invalid email format");
+    }
+
+    const authService = getAuth();
+
+    try {
+      switch (action) {
+        case "create":
+          return await handleCreate(authService, db, data);
+        case "edit":
+          return await handleEdit(authService, db, data);
+        case "disable":
+          return await handleDisable(authService, db, data);
+        case "delete":
+          return await handleDelete(authService, db, data);
+        case "reset_password":
+          return await handleResetPassword(authService, db, data);
+        default:
+          throw new HttpsError("invalid-argument", "Invalid action");
+      }
+    } catch (error) {
+      logger.error(`Error in manageSuperAdmin (${action}):`, error);
+
+      if (error instanceof HttpsError) throw error;
+
+      const code = String(error?.code || "");
+      if (code === "auth/invalid-email") throw new HttpsError("invalid-argument", "Invalid email format");
+      if (code === "auth/user-not-found") throw new HttpsError("not-found", "User not found");
+      if (code === "auth/email-already-exists") throw new HttpsError("already-exists", "Email already exists");
+
+      throw new HttpsError("internal", `Failed to ${action} super admin account: ${error?.message || String(error)}`);
+    }
+  }
+);
+
+

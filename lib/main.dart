@@ -9,6 +9,7 @@ import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dar
 import 'package:trax_admin_portal/controller/common_controllers/event_controller.dart';
 import 'package:trax_admin_portal/controller/common_controllers/event_list_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
+import 'package:trax_admin_portal/firebase_options.dart';
 import 'package:trax_admin_portal/services/shared_pref_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
 import 'package:trax_admin_portal/services/cloud_functions_services.dart';
@@ -19,17 +20,15 @@ import 'package:url_strategy/url_strategy.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:nominatim_geocoding/nominatim_geocoding.dart';
 
-import 'firebase_options.dart';
-
 final GlobalKey<ScaffoldMessengerState> rootScaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize date formatting for table_calendar locale support
   await initializeDateFormatting();
-  
+
   tzdata.initializeTimeZones();
   setPathUrlStrategy();
   GoRouter.optionURLReflectsImperativeAPIs = true;
@@ -38,7 +37,7 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  
+
   // Initialize Nominatim Geocoding (works on web)
   await NominatimGeocoding.init(reqCacheNum: 50);
 

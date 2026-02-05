@@ -15,15 +15,16 @@ import 'package:trax_admin_portal/widgets/dialogs/dialogs.dart';
 /// Main page for managing sales people in the super admin panel
 class SalesPeopleManagementPage extends StatelessWidget {
   SalesPeopleManagementPage({super.key});
-  
-  final SalesPeopleManagementController controller = Get.put(SalesPeopleManagementController());
+
+  final SalesPeopleManagementController controller =
+      Get.put(SalesPeopleManagementController());
 
   @override
   Widget build(BuildContext context) {
     final isPhone = ScreenSize.isPhone(context);
     final isTablet = ScreenSize.isTablet(context);
     final pagePadding = isPhone ? 16.0 : (isTablet ? 20.0 : 24.0);
-    
+
     return Scaffold(
       body: Padding(
         padding: EdgeInsets.all(pagePadding),
@@ -32,9 +33,9 @@ class SalesPeopleManagementPage extends StatelessWidget {
           children: [
             // Page Header - responsive layout
             _buildHeader(context, isPhone),
-            
+
             SizedBox(height: isPhone ? 20 : 32),
-            
+
             // Content Area
             Expanded(
               child: Obx(() {
@@ -43,13 +44,13 @@ class SalesPeopleManagementPage extends StatelessWidget {
                     child: CircularProgressIndicator(),
                   );
                 }
-                
+
                 if (controller.salesPeople.isEmpty) {
                   return SalesPeopleEmptyState(
                     onAddPressed: () => _showAddSalesPersonDialog(context),
                   );
                 }
-                
+
                 return SalesPeopleList(
                   salesPeople: controller.salesPeople,
                   controller: controller,
@@ -63,7 +64,7 @@ class SalesPeopleManagementPage extends StatelessWidget {
         ),
       ),
       // FAB for mobile
-      floatingActionButton: isPhone 
+      floatingActionButton: isPhone
           ? FloatingActionButton(
               onPressed: () => _showAddSalesPersonDialog(context),
               backgroundColor: AppColors.primary,
@@ -72,7 +73,7 @@ class SalesPeopleManagementPage extends StatelessWidget {
           : null,
     );
   }
-  
+
   /// Build responsive header
   Widget _buildHeader(BuildContext context, bool isPhone) {
     if (isPhone) {
@@ -101,7 +102,7 @@ class SalesPeopleManagementPage extends StatelessWidget {
         ],
       );
     }
-    
+
     // Tablet/Desktop: Row layout
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -148,7 +149,7 @@ class SalesPeopleManagementPage extends StatelessWidget {
       ],
     );
   }
-  
+
   /// Show add sales person dialog
   void _showAddSalesPersonDialog(BuildContext context) {
     print('Opening add sales person dialog...');
@@ -164,7 +165,7 @@ class SalesPeopleManagementPage extends StatelessWidget {
       },
     );
   }
-  
+
   /// Show edit sales person dialog
   void _showEditSalesPersonDialog(BuildContext context, UserModel salesPerson) {
     showDialog(
@@ -179,7 +180,7 @@ class SalesPeopleManagementPage extends StatelessWidget {
       },
     );
   }
-  
+
   /// Show delete confirmation dialog
   void _showDeleteConfirmation(BuildContext context, UserModel salesPerson) {
     showDialog(
@@ -194,9 +195,10 @@ class SalesPeopleManagementPage extends StatelessWidget {
       },
     );
   }
-  
+
   /// Show resend email confirmation dialog
-  void _showResendEmailConfirmation(BuildContext context, UserModel salesPerson) {
+  void _showResendEmailConfirmation(
+      BuildContext context, UserModel salesPerson) {
     Dialogs.showConfirmationDialog(
       context,
       'Send a password setup email to ${salesPerson.name} (${salesPerson.email})?',
