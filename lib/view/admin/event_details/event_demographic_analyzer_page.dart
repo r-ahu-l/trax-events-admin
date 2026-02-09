@@ -95,7 +95,7 @@ class _EventDemographicAnalyzerPageState
       ..sort((a, b) => _toInt(b['answeredCount']) - _toInt(a['answeredCount']));
     final lastUpdated = _loadedAt == null
         ? null
-        : DateFormat('dd MMM, HH:mm').format(_loadedAt!);
+        : DateFormat('MM/dd/yyyy, h:mm a').format(_loadedAt!);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),

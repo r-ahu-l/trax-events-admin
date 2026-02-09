@@ -24,7 +24,8 @@ class ThirdSection extends StatelessWidget {
           Flexible(
             child: AppText.styledBodyMedium(
               context,
-              DateFormat('EEE, MMM d, y').format(_getEventDateTime(event)),
+              // US date format: EEE, MM/DD/YYYY
+              DateFormat('EEE, MM/dd/yyyy').format(_getEventDateTime(event)),
               weight: AppFontWeight.semiBold,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -33,6 +34,7 @@ class ThirdSection extends StatelessWidget {
           Flexible(
             child: AppText.styledBodyMedium(
               context,
+              // 12-hour time format with AM/PM
               DateFormat(' • h:mm a').format(_getEventDateTime(event)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

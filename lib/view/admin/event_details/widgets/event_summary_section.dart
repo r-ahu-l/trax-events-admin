@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:trax_admin_portal/controller/admin_controllers/admin_event_details_controllers/admin_event_details_controller.dart';
 import 'package:trax_admin_portal/helper/screen_size.dart';
+import 'package:trax_admin_portal/utils/date_format_utils.dart';
 import 'package:trax_admin_portal/view/admin/event_details/admin_event_details.dart';
 
 class EventSummarySection extends StatelessWidget {
@@ -31,10 +32,11 @@ class EventSummarySection extends StatelessWidget {
       final organisation = controller.organisation;
       final venue = controller.venue;
 
-      final dateStr =
-          "${evt.date.day.toString().padLeft(2, '0')}.${evt.date.month.toString().padLeft(2, '0')}.${evt.date.year}";
-      final timeStr =
-          "${evt.date.hour.toString().padLeft(2, '0')}:${evt.date.minute.toString().padLeft(2, '0')}";
+      // US date format: MM/DD/YYYY
+      final dateStr = DateFormatUtils.formatDate(evt.date);
+      // 12-hour time format with AM/PM
+      final startTimeStr = DateFormatUtils.formatTimeOfDay(evt.startTime);
+      final endTimeStr = DateFormatUtils.formatTimeOfDay(evt.endTime);
 
       // Check if event has a cover image (use downloadable URL)
       final hasCoverImage = evt.coverImageDownloadUrl != null &&
@@ -276,7 +278,13 @@ class EventSummarySection extends StatelessWidget {
                       children: [
                         _glassPill(
                           icon: Icons.event_outlined,
-                          label: '$dateStr • $timeStr',
+                          label: dateStr,
+                          iconSize: pillIconSize,
+                          fontSize: pillFontSize,
+                        ),
+                        _glassPill(
+                          icon: Icons.schedule_outlined,
+                          label: '$startTimeStr - $endTimeStr',
                           iconSize: pillIconSize,
                           fontSize: pillFontSize,
                         ),

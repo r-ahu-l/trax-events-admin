@@ -3369,7 +3369,7 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
 
     final lastUpdated = _loadedAt == null
         ? null
-        : DateFormat('dd MMM, HH:mm').format(_loadedAt!);
+        : DateFormat('MM/dd/yyyy, h:mm a').format(_loadedAt!);
 
     return Container(
       padding: EdgeInsets.all(cardPadding),

@@ -96,11 +96,11 @@ class _AppDateTimeInputFieldState extends State<AppDateTimeInputField> {
   String _formatDateTime(DateTime dateTime) {
     switch (widget.inputType) {
       case DateTimeInputType.dateTime:
-        return DateFormat('MMM dd, yyyy HH:mm').format(dateTime);
+        return DateFormat('MM/dd/yyyy h:mm a').format(dateTime);
       case DateTimeInputType.dateOnly:
-        return DateFormat('MMM dd, yyyy').format(dateTime);
+        return DateFormat('MM/dd/yyyy').format(dateTime);
       case DateTimeInputType.timeOnly:
-        return DateFormat('HH:mm').format(dateTime);
+        return DateFormat('h:mm a').format(dateTime);
     }
   }
 

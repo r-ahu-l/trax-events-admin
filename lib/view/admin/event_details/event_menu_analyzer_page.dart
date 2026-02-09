@@ -84,7 +84,7 @@ class _EventMenuAnalyzerPageState extends State<EventMenuAnalyzerPage> {
       ..sort((a, b) => _toInt(b['count']) - _toInt(a['count']));
     final lastUpdated = _loadedAt == null
         ? null
-        : DateFormat('dd MMM, HH:mm').format(_loadedAt!);
+        : DateFormat('MM/dd/yyyy, h:mm a').format(_loadedAt!);
 
     final shownCount = _showAll
         ? menuItems.length

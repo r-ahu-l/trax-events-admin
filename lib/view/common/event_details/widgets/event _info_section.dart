@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/models/event.dart';
 import 'package:trax_admin_portal/theme/app_colors.dart';
@@ -10,16 +11,21 @@ class EventInfoSection extends StatelessWidget {
   final Event event;
   const EventInfoSection({super.key, required this.event});
 
+  // US date format: MM/DD/YYYY
   String _formatDate(DateTime dateTime) {
-    return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
+    return DateFormat('MM/dd/yyyy').format(dateTime);
   }
 
+  // 12-hour time format with AM/PM
   String _formatTime(TimeOfDay timeOfDay) {
-    return '${timeOfDay.hour.toString().padLeft(2, '0')}:${timeOfDay.minute.toString().padLeft(2, '0')}';
+    final now = DateTime.now();
+    final dt = DateTime(now.year, now.month, now.day, timeOfDay.hour, timeOfDay.minute);
+    return DateFormat('h:mm a').format(dt);
   }
 
+  // US date/time format: MM/DD/YYYY h:mm AM/PM
   String _formatDateTime(DateTime dateTime) {
-    return '${_formatDate(dateTime)} ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+    return DateFormat('MM/dd/yyyy h:mm a').format(dateTime);
   }
 
   Widget _buildInfoItem(BuildContext context, double width, IconData icon,

@@ -26,8 +26,9 @@ class TransactionListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final isEven = index.isEven;
     final isDesktop = ScreenSize.isDesktop(context);
-    final dateFormatter = DateFormat('MMM dd, yyyy');
-    final timeFormatter = DateFormat('HH:mm');
+    // US date format: MM/DD/YYYY and 12-hour time with AM/PM
+    final dateFormatter = DateFormat('MM/dd/yyyy');
+    final timeFormatter = DateFormat('h:mm a');
 
     return Container(
       padding: isPhone
