@@ -5,8 +5,10 @@ import 'package:trax_admin_portal/theme/app_colors.dart';
 import 'package:trax_admin_portal/theme/app_font_weight.dart';
 import 'package:trax_admin_portal/theme/styled_app_text.dart';
 import 'package:trax_admin_portal/utils/data/us_data.dart';
+import 'package:trax_admin_portal/widgets/app_dropdown_menu.dart';
 import 'package:trax_admin_portal/widgets/app_primary_button.dart';
 import 'package:trax_admin_portal/widgets/app_secondary_button.dart';
+import 'package:trax_admin_portal/widgets/app_text_input_field.dart';
 import 'package:trax_admin_portal/widgets/dialogs/app_dialog.dart';
 
 /// Reusable dialog for adding or editing a sales person.
@@ -186,7 +188,7 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
             // Name field (required)
             _buildTextField(
               controller: _nameController,
-              label: 'Full Name',
+              label: 'Full Name *',
               hint: 'Enter full name',
               icon: Icons.person_outline,
               validator: (value) {
@@ -205,7 +207,7 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
             // Email field (required, disabled in edit mode)
             _buildTextField(
               controller: _emailController,
-              label: 'Email',
+              label: 'Email *',
               hint: 'Enter email address',
               icon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
@@ -237,22 +239,27 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
             const SizedBox(height: 16),
 
             // City, State, Country in rows
-            Row(
-              children: [
-                Expanded(
-                  child: _buildTextField(
-                    controller: _cityController,
-                    label: 'City',
-                    hint: 'Enter city',
-                    icon: Icons.location_city_outlined,
-                    required: false,
-                  ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _cityController,
+                        label: 'City',
+                        hint: 'Enter city',
+                        icon: Icons.location_city_outlined,
+                        required: false,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildStateDropdown(),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _buildStateDropdown(),
-                ),
-              ],
+              ),
             ),
 
             const SizedBox(height: 16),
@@ -321,76 +328,20 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
     bool enabled = true,
   }) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            AppText.styledBodyMedium(
-              context,
-              label,
-              weight: AppFontWeight.medium,
-              color: AppColors.secondary,
-            ),
-            if (required)
-              AppText.styledBodyMedium(
-                context,
-                ' *',
-                weight: AppFontWeight.bold,
-                color: AppColors.inputError,
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
+        AppTextInputField(
+          label: label,
           controller: controller,
           keyboardType: keyboardType,
           validator: validator,
           enabled: enabled,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(
-              fontSize: 14,
-              color: AppColors.textMuted,
-            ),
-            prefixIcon: Icon(icon,
-                size: 20,
-                color: enabled
-                    ? AppColors.textMuted
-                    : AppColors.textMuted.withOpacity(0.5)),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.borderSubtle),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.borderSubtle),
-            ),
-            disabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide:
-                  BorderSide(color: AppColors.borderSubtle.withOpacity(0.5)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.primary, width: 2),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.inputError),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.inputError, width: 2),
-            ),
-            filled: true,
-            fillColor: enabled
-                ? Colors.white
-                : AppColors.borderSubtle.withOpacity(0.3),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-          ),
+          hintText: hint,
+          prefixIcon: Icon(icon,
+              size: 20,
+              color: enabled
+                  ? AppColors.textMuted
+                  : AppColors.textMuted.withOpacity(0.5)),
           style: TextStyle(
             fontSize: 14,
             color: enabled ? AppColors.primary : AppColors.textMuted,
@@ -405,46 +356,9 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppText.styledBodyMedium(
-          context,
-          'State',
-          weight: AppFontWeight.medium,
-          color: AppColors.secondary,
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: _selectedState,
-          decoration: InputDecoration(
-            hintText: 'Select state',
-            hintStyle: TextStyle(
-              fontSize: 14,
-              color: AppColors.textMuted,
-            ),
-            prefixIcon:
-                Icon(Icons.map_outlined, size: 20, color: AppColors.textMuted),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.borderSubtle),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.borderSubtle),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.primary, width: 2),
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-          ),
-          style: TextStyle(
-            fontSize: 14,
-            color: AppColors.primary,
-          ),
+        AppDropdownMenu<String>(
+          label: 'State',
+          hintText: 'Select state',
           items: USData.states.map((String state) {
             return DropdownMenuItem<String>(
               value: state,
@@ -464,48 +378,12 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
   /// Build country dropdown field
   Widget _buildCountryDropdown() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        AppText.styledBodyMedium(
-          context,
-          'Country',
-          weight: AppFontWeight.medium,
-          color: AppColors.secondary,
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: _selectedCountry,
-          decoration: InputDecoration(
-            hintText: 'Select country',
-            hintStyle: TextStyle(
-              fontSize: 14,
-              color: AppColors.textMuted,
-            ),
-            prefixIcon: Icon(Icons.public_outlined,
-                size: 20, color: AppColors.textMuted),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.borderSubtle),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.borderSubtle),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.primary, width: 2),
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-          ),
-          style: TextStyle(
-            fontSize: 14,
-            color: AppColors.primary,
-          ),
+        AppDropdownMenu<String>(
+          label: 'Country',
+          // initialValue: _selectedCountry,
+          hintText: 'Select country',
           items: ['United States'].map((String country) {
             return DropdownMenuItem<String>(
               value: country,

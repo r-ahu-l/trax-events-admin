@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:trax_admin_portal/widgets/app_text_input_field.dart';
 
 class DateTimePicker extends StatefulWidget {
   final String label;
@@ -45,14 +46,12 @@ class _DateTimePickerState extends State<DateTimePicker> {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
+    return AppTextInputField(
       controller: _controller,
       readOnly: true,
-      decoration: InputDecoration(
-        labelText: '${widget.label} *',
-        suffixIcon: const Icon(Icons.calendar_today),
-        hintText: 'Select date and time',
-      ),
+      label: '${widget.label} *',
+      suffixIcon: const Icon(Icons.calendar_today),
+      hintText: 'Select date and time',
       onTap: () async {
         final DateTime? picked = await showDatePicker(
           context: context,

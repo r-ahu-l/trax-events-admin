@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/sign_in_controller.dart';
 import 'package:trax_admin_portal/helper/validation_helper.dart';
 import 'package:trax_admin_portal/theme/app_colors.dart';
+import 'package:trax_admin_portal/widgets/app_text_input_field.dart';
 
 class SignInForm extends StatelessWidget {
   final SignInController controller;
@@ -44,12 +45,10 @@ class SignInForm extends StatelessWidget {
       child: Column(
         children: [
           // Email Field
-          TextFormField(
+          AppTextInputField(
             controller: emailController,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              hintText: 'Enter your email',
-            ),
+            label: 'Email',
+            hintText: 'Enter your email',
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             validator: ValidationHelper.validateEmail,
@@ -130,19 +129,17 @@ class SignInForm extends StatelessWidget {
           const SizedBox(height: 18),
 
           // Password Field
-          Obx(() => TextFormField(
+          Obx(() => AppTextInputField(
                 controller: passwordController,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  hintText: 'Enter your password',
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      controller.isPasswordVisible.value
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
-                    onPressed: controller.togglePasswordVisibility,
+                label: 'Password',
+                hintText: 'Enter your password',
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    controller.isPasswordVisible.value
+                        ? Icons.visibility_off
+                        : Icons.visibility,
                   ),
+                  onPressed: controller.togglePasswordVisibility,
                 ),
                 obscureText: !controller.isPasswordVisible.value,
                 textInputAction: controller.isSignUpMode.value

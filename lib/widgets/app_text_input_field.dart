@@ -126,6 +126,7 @@ class _AppTextInputFieldState extends State<AppTextInputField> {
   late FocusNode _focusNode;
   bool _isHovered = false;
   bool _isFocused = false;
+  String? _validationError;
 
   @override
   void initState() {
@@ -149,8 +150,11 @@ class _AppTextInputFieldState extends State<AppTextInputField> {
     });
   }
 
+  // Get the effective error text - either from prop or from internal validation
+  String? get _effectiveErrorText => widget.errorText ?? _validationError;
+
   Color _getBorderColor() {
-    if (widget.errorText != null) {
+    if (_effectiveErrorText != null) {
       return AppColors.inputError;
     }
     if (_isFocused) {
@@ -164,6 +168,9 @@ class _AppTextInputFieldState extends State<AppTextInputField> {
 
   @override
   Widget build(BuildContext context) {
+    // Determine the border to use based on current state
+    final currentBorder = _buildBorder(_getBorderColor());
+
     return Container(
       constraints: BoxConstraints(
         maxWidth: widget.width ?? 360.0,
@@ -215,7 +222,24 @@ class _AppTextInputFieldState extends State<AppTextInputField> {
               onEditingComplete: widget.onEditingComplete,
               onFieldSubmitted: widget.onFieldSubmitted,
               onSaved: widget.onSaved,
-              validator: widget.validator,
+              // Wrap validator to capture error for our custom display
+              // but still return the error to Form for form-level validation
+              validator: widget.validator != null
+                  ? (value) {
+                      final error = widget.validator!(value);
+                      // Update our internal error state after the frame to avoid
+                      // calling setState during build
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted && _validationError != error) {
+                          setState(() {
+                            _validationError = error;
+                          });
+                        }
+                      });
+                      // Return the error so Form.validate() works correctly
+                      return error;
+                    }
+                  : null,
               inputFormatters: widget.inputFormatters,
               enabled: widget.enabled,
               scrollPadding: widget.scrollPadding,
@@ -227,7 +251,10 @@ class _AppTextInputFieldState extends State<AppTextInputField> {
                 ),
                 // Remove helperText and errorText from InputDecoration - render them separately
                 helperText: null,
+                // Set errorText to empty string with zero height to prevent internal error display
+                // while still allowing validation to work
                 errorText: null,
+                errorStyle: const TextStyle(height: 0, fontSize: 0),
                 suffixIcon: widget.suffixIcon,
                 prefixIcon: widget.prefixIcon,
                 prefixText: widget.prefixText,
@@ -238,29 +265,25 @@ class _AppTextInputFieldState extends State<AppTextInputField> {
                   horizontal: 12.0,
                   vertical: 10.0,
                 ),
-                border: widget.border ?? _buildBorder(AppColors.borderInput),
-                enabledBorder:
-                    widget.enabledBorder ?? _buildBorder(AppColors.borderInput),
-                focusedBorder: widget.focusedBorder ??
-                    _buildBorder(AppColors.primaryAccent),
-                errorBorder:
-                    widget.errorBorder ?? _buildBorder(AppColors.inputError),
-                focusedErrorBorder: widget.focusedErrorBorder ??
-                    _buildBorder(AppColors.inputError),
+                // Use the same border for all states to prevent Flutter's internal
+                // error border switching - we handle borders ourselves
+                border: currentBorder,
+                enabledBorder: currentBorder,
+                focusedBorder: currentBorder,
+                errorBorder: currentBorder,
+                focusedErrorBorder: currentBorder,
                 disabledBorder: widget.disabledBorder ??
                     _buildBorder(AppColors.borderInput),
-                // Override the border based on current state
-                // This ensures hover state works properly
               ),
             ),
           ),
           // Render helper text or error text separately below the input field
-          if (widget.errorText != null) ...[
+          if (_effectiveErrorText != null) ...[
             const SizedBox(height: 4.0),
             Padding(
               padding: const EdgeInsets.only(left: 12.0),
               child: Text(
-                widget.errorText!,
+                _effectiveErrorText!,
                 style: TextStyle(
                   fontSize: 12.0,
                   color: AppColors.inputError,
@@ -289,7 +312,7 @@ class _AppTextInputFieldState extends State<AppTextInputField> {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(8.0),
       borderSide: BorderSide(
-        color: _getBorderColor(),
+        color: color,
         width: 1.0,
       ),
     );
