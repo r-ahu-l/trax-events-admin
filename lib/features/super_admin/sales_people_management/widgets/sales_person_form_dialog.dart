@@ -238,34 +238,48 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
 
             const SizedBox(height: 16),
 
-            // City, State, Country in rows
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 360),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _buildTextField(
-                        controller: _cityController,
-                        label: 'City',
-                        hint: 'Enter city',
-                        icon: Icons.location_city_outlined,
-                        required: false,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _buildStateDropdown(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
             // Country dropdown
             _buildCountryDropdown(),
+
+            // Conditionally show state field only for United States
+            if (_selectedCountry == 'United States') ...[
+              const SizedBox(height: 16),
+
+              // City and State in a row (max width 360)
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildTextField(
+                          controller: _cityController,
+                          label: 'City',
+                          hint: 'Enter city',
+                          icon: Icons.location_city_outlined,
+                          required: false,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildStateDropdown(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 16),
+
+              // Just City field for non-US countries
+              _buildTextField(
+                controller: _cityController,
+                label: 'City',
+                hint: 'Enter city',
+                icon: Icons.location_city_outlined,
+                required: false,
+              ),
+            ],
 
             const SizedBox(height: 24),
 
@@ -358,6 +372,7 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
       children: [
         AppDropdownMenu<String>(
           label: 'State',
+          value: _selectedState,
           hintText: 'Select state',
           items: USData.states.map((String state) {
             return DropdownMenuItem<String>(
@@ -381,10 +396,10 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         AppDropdownMenu<String>(
-          label: 'Country',
-          // initialValue: _selectedCountry,
+          label: 'Country *',
+          value: _selectedCountry,
           hintText: 'Select country',
-          items: ['United States'].map((String country) {
+          items: USData.countries.map((String country) {
             return DropdownMenuItem<String>(
               value: country,
               child: Text(country),
@@ -393,6 +408,10 @@ class _SalesPersonFormDialogState extends State<SalesPersonFormDialog> {
           onChanged: (String? newValue) {
             setState(() {
               _selectedCountry = newValue;
+              // Clear state selection if switching away from United States
+              if (newValue != 'United States') {
+                _selectedState = null;
+              }
             });
           },
         ),
