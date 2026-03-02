@@ -15,7 +15,7 @@ class SalesPersonListItem extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback? onResendEmail;
-  
+
   const SalesPersonListItem({
     super.key,
     required this.salesPerson,
@@ -29,7 +29,7 @@ class SalesPersonListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPhone = ScreenSize.isPhone(context);
     final isTablet = ScreenSize.isTablet(context);
-    
+
     return Container(
       padding: EdgeInsets.all(isPhone ? 12 : 16),
       decoration: BoxDecoration(
@@ -37,14 +37,14 @@ class SalesPersonListItem extends StatelessWidget {
           bottom: BorderSide(color: AppColors.borderSubtle.withOpacity(0.5)),
         ),
       ),
-      child: isPhone 
-          ? _buildMobileLayout(context) 
-          : isTablet 
+      child: isPhone
+          ? _buildMobileLayout(context)
+          : isTablet
               ? _buildTabletLayout(context)
               : _buildDesktopLayout(context),
     );
   }
-  
+
   /// Mobile layout - card style with stacked information
   Widget _buildMobileLayout(BuildContext context) {
     return Column(
@@ -57,8 +57,8 @@ class SalesPersonListItem extends StatelessWidget {
               radius: 20,
               backgroundColor: AppColors.primary.withOpacity(0.1),
               child: Text(
-                salesPerson.name.isNotEmpty 
-                    ? salesPerson.name[0].toUpperCase() 
+                salesPerson.name.isNotEmpty
+                    ? salesPerson.name[0].toUpperCase()
                     : '?',
                 style: TextStyle(
                   color: AppColors.primary,
@@ -96,7 +96,8 @@ class SalesPersonListItem extends StatelessWidget {
                       ),
                       GestureDetector(
                         onTap: () {
-                          Clipboard.setData(ClipboardData(text: salesPerson.email));
+                          Clipboard.setData(
+                              ClipboardData(text: salesPerson.email));
                           controller.copyEmail(salesPerson.email);
                         },
                         child: Icon(
@@ -114,9 +115,9 @@ class SalesPersonListItem extends StatelessWidget {
             _buildStatusBadge(),
           ],
         ),
-        
+
         const SizedBox(height: 12),
-        
+
         // Info row: Location, Ref Code
         Row(
           children: [
@@ -130,9 +131,9 @@ class SalesPersonListItem extends StatelessWidget {
             _buildRefCodeChip(context),
           ],
         ),
-        
+
         const SizedBox(height: 12),
-        
+
         // Actions row
         Wrap(
           spacing: 8,
@@ -144,7 +145,8 @@ class SalesPersonListItem extends StatelessWidget {
               label: const Text('Edit'),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
             ),
             TextButton.icon(
@@ -153,7 +155,8 @@ class SalesPersonListItem extends StatelessWidget {
               label: const Text('Resend'),
               style: TextButton.styleFrom(
                 foregroundColor: Colors.orange.shade700,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
             ),
             TextButton.icon(
@@ -162,7 +165,8 @@ class SalesPersonListItem extends StatelessWidget {
               label: const Text('Delete'),
               style: TextButton.styleFrom(
                 foregroundColor: Colors.red.shade400,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
             ),
           ],
@@ -170,12 +174,13 @@ class SalesPersonListItem extends StatelessWidget {
       ],
     );
   }
-  
+
   /// Build ref code chip with copy button for mobile
   Widget _buildRefCodeChip(BuildContext context) {
     final refCode = salesPerson.refCode ?? 'N/A';
-    final hasRefCode = salesPerson.refCode != null && salesPerson.refCode!.isNotEmpty;
-    
+    final hasRefCode =
+        salesPerson.refCode != null && salesPerson.refCode!.isNotEmpty;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -196,7 +201,8 @@ class SalesPersonListItem extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               color: hasRefCode ? AppColors.primary : AppColors.textMuted,
-              fontWeight: hasRefCode ? AppFontWeight.semiBold : AppFontWeight.regular,
+              fontWeight:
+                  hasRefCode ? AppFontWeight.semiBold : AppFontWeight.regular,
             ),
           ),
           if (hasRefCode) ...[
@@ -217,7 +223,7 @@ class SalesPersonListItem extends StatelessWidget {
       ),
     );
   }
-  
+
   /// Tablet layout - simplified row with key info
   Widget _buildTabletLayout(BuildContext context) {
     return Row(
@@ -230,8 +236,8 @@ class SalesPersonListItem extends StatelessWidget {
               CircleAvatar(
                 backgroundColor: AppColors.primary.withOpacity(0.1),
                 child: Text(
-                  salesPerson.name.isNotEmpty 
-                      ? salesPerson.name[0].toUpperCase() 
+                  salesPerson.name.isNotEmpty
+                      ? salesPerson.name[0].toUpperCase()
                       : '?',
                   style: TextStyle(
                     color: AppColors.primary,
@@ -270,7 +276,8 @@ class SalesPersonListItem extends StatelessWidget {
                         const SizedBox(width: 4),
                         GestureDetector(
                           onTap: () {
-                            Clipboard.setData(ClipboardData(text: salesPerson.email));
+                            Clipboard.setData(
+                                ClipboardData(text: salesPerson.email));
                             controller.copyEmail(salesPerson.email);
                           },
                           child: Icon(
@@ -287,19 +294,19 @@ class SalesPersonListItem extends StatelessWidget {
             ],
           ),
         ),
-        
+
         // Reference Code with copy
         Expanded(
           flex: 1,
           child: _buildRefCodeWithCopy(context),
         ),
-        
+
         // Status
         Expanded(
           flex: 1,
           child: _buildStatusBadge(),
         ),
-        
+
         // Actions
         SizedBox(
           width: 120,
@@ -330,7 +337,7 @@ class SalesPersonListItem extends StatelessWidget {
       ],
     );
   }
-  
+
   /// Desktop layout - full row with all columns
   Widget _buildDesktopLayout(BuildContext context) {
     return Container(
@@ -350,8 +357,8 @@ class SalesPersonListItem extends StatelessWidget {
                 CircleAvatar(
                   backgroundColor: AppColors.primary.withOpacity(0.1),
                   child: Text(
-                    salesPerson.name.isNotEmpty 
-                        ? salesPerson.name[0].toUpperCase() 
+                    salesPerson.name.isNotEmpty
+                        ? salesPerson.name[0].toUpperCase()
                         : '?',
                     style: TextStyle(
                       color: AppColors.primary,
@@ -374,19 +381,19 @@ class SalesPersonListItem extends StatelessWidget {
               ],
             ),
           ),
-          
+
           // Email
           Expanded(
             flex: 2,
             child: _buildEmailWithCopy(context),
           ),
-          
+
           // Reference Code
           Expanded(
             flex: 1,
             child: _buildRefCodeWithCopy(context),
           ),
-          
+
           // Location
           Expanded(
             flex: 2,
@@ -399,13 +406,13 @@ class SalesPersonListItem extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          
+
           // Status
           Expanded(
             flex: 1,
             child: _buildStatusBadge(),
           ),
-          
+
           // Actions
           SizedBox(
             width: 120,
@@ -437,25 +444,23 @@ class SalesPersonListItem extends StatelessWidget {
       ),
     );
   }
-  
+
   /// Build the status badge
   Widget _buildStatusBadge() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: salesPerson.isDisabled 
+        color: salesPerson.isDisabled
             ? Colors.red.withOpacity(0.1)
             : Colors.green.withOpacity(0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        salesPerson.isDisabled 
-            ? 'Disabled' 
-            : 'Active',
+        salesPerson.isDisabled ? 'Disabled' : 'Active',
         style: TextStyle(
           fontSize: 12,
           fontWeight: AppFontWeight.medium,
-          color: salesPerson.isDisabled 
+          color: salesPerson.isDisabled
               ? Colors.red.shade700
               : Colors.green.shade700,
         ),
@@ -463,7 +468,7 @@ class SalesPersonListItem extends StatelessWidget {
       ),
     );
   }
-  
+
   /// Format location string from address components
   String _formatLocation(UserModel salesPerson) {
     final parts = <String>[];
@@ -476,10 +481,10 @@ class SalesPersonListItem extends StatelessWidget {
     if (salesPerson.country != null && salesPerson.country!.isNotEmpty) {
       parts.add(salesPerson.country!);
     }
-    
+
     return parts.isNotEmpty ? parts.join(', ') : 'No location';
   }
-  
+
   /// Build email display with copy button
   Widget _buildEmailWithCopy(BuildContext context) {
     return Row(
@@ -511,12 +516,13 @@ class SalesPersonListItem extends StatelessWidget {
       ],
     );
   }
-  
+
   /// Build reference code display with copy button
   Widget _buildRefCodeWithCopy(BuildContext context) {
     final refCode = salesPerson.refCode ?? 'N/A';
-    final hasRefCode = salesPerson.refCode != null && salesPerson.refCode!.isNotEmpty;
-    
+    final hasRefCode =
+        salesPerson.refCode != null && salesPerson.refCode!.isNotEmpty;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -549,7 +555,7 @@ class SalesPersonListItem extends StatelessWidget {
       ],
     );
   }
-  
+
   /// Build info chip for mobile layout
   Widget _buildInfoChip(IconData icon, String text) {
     return Container(

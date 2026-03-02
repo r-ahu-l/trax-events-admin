@@ -3,14 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/services/auth_services.dart';
-import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Controller for managing sign-in and sign-up functionality
 class SignInController extends GetxController {
   final AuthServices _authServices = AuthServices();
-  final CloudFunctionsService _cloudFunctionsService =
-      Get.find<CloudFunctionsService>();
   final AuthController _authController = Get.find<AuthController>();
 
   // Observables
@@ -87,13 +84,6 @@ class SignInController extends GetxController {
         );
         print('✅ Sign-in successful for user: ${userCredential.user?.email}');
 
-        // Ensure profile exists (in case a legacy user is missing it)
-        if (userCredential.user != null) {
-          print('📝 Ensuring user profile exists...');
-          await _ensureUserProfileExists(userCredential.user!);
-          print('✅ User profile check complete');
-        }
-
         print('🔄 Loading user profile and routing...');
         await _postAuthRoute(userCredential);
         print('✅ Post-auth routing complete');
@@ -158,8 +148,11 @@ class SignInController extends GetxController {
         return;
       }
 
-      // ✅ create user profile if missing (new OAuth sign-up)
-      await _ensureUserProfileExists(user);
+      // Only create missing profile when explicit sign-up mode is used.
+      // In sign-in mode, account provisioning should already exist.
+      if (isSignUpMode.value) {
+        await _ensureUserProfileExists(user);
+      }
 
       await _postAuthRoute(userCredential);
     } on FirebaseAuthException catch (e) {
@@ -197,20 +190,35 @@ class SignInController extends GetxController {
       return;
     }
 
+    final currentBeforeLoad = FirebaseAuth.instance.currentUser;
+    if (currentBeforeLoad == null || currentBeforeLoad.uid != user.uid) {
+      print('⚠️ _postAuthRoute: User was signed out before routing, aborting');
+      return;
+    }
+
     await _authController.loadUserProfile(user);
     print('📍 _postAuthRoute: User profile loaded');
 
-    // ✅ sales person routing (your cached value)
-    final sp = _authController.salesPerson.value;
+    final currentAfterLoad = FirebaseAuth.instance.currentUser;
+    if (currentAfterLoad == null || currentAfterLoad.uid != user.uid) {
+      print('⚠️ _postAuthRoute: User signed out during profile load, aborting');
+      return;
+    }
+
     print(
-        '📍 _postAuthRoute: Checking sales person... ${sp != null ? "Found: ${sp.name}" : "None"}');
-    if (sp != null && !sp.isDisabled) {
+        '📍 _postAuthRoute: Role after load: ${_authController.userRole.value}');
+
+    // Route sales person users to sales dashboard
+    if (_authController.isSalesPerson) {
+      final sp = _authController.salesPerson.value;
+      print(
+          '📍 _postAuthRoute: Checking sales person... ${sp != null ? "Found: ${sp.name}" : "Role-based routing"}');
       print('✅ _postAuthRoute: Navigating to sales person dashboard');
       shouldNavigateToSalesPersonDashboard.value = true;
       return;
     }
 
-    // ✅ super admin routing
+    // Route super admins to super admin dashboard
     print(
         '📍 _postAuthRoute: Checking super admin... ${_authController.isSuperAdmin}');
     if (_authController.isSuperAdmin) {
@@ -231,16 +239,10 @@ class SignInController extends GetxController {
       return;
     }
 
-    print(
-        '📍 _postAuthRoute: Company info exists: ${_authController.companyInfoExists}');
-    if (!_authController.companyInfoExists) {
-      print('✅ _postAuthRoute: Navigating to organisation info');
-      shouldNavigateToOrganisationInfo.value = true;
-      return;
-    }
-
-    print('✅ _postAuthRoute: Navigating to host events');
-    shouldNavigateToHostEvents.value = true;
+    print('⚠️ _postAuthRoute: Unsupported role for this portal');
+    _showErrorMessage(
+      'This portal is only for Super Admin and Sales Person accounts.',
+    );
   }
 
   // Forgot password

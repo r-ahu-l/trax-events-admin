@@ -1,0 +1,395 @@
+# Route Reachability Audit
+
+Generated: 2026-03-02T11:47:11.293Z
+
+## Scope
+- Route entry analyzed: `lib/utils/navigation/app_router.dart`
+- App runtime entry included: `lib/main.dart`
+- Graph rule: direct and transitive `import`, `export`, and `part` references for `package:trax_admin_portal/...` and relative paths
+- Dynamic check: scanned for deferred/dynamic Dart loading (`deferred as`, `loadLibrary`, `Isolate.spawnUri`, `dart:mirrors`) and found none
+
+## Route Inventory
+- /welcome
+- /email-verification
+- /reset-password
+- /super-admin-dashboard
+- /super-admin-events
+- /super-admin-event-details/:eventId
+- /super-admin-sales-people
+- /super-admin-management
+- /sales-person-dashboard
+- /sales-person-events
+- /sales-person-event-details/:eventId
+
+## Summary
+- Total Dart files in lib: **314**
+- Reachable (used) from route/app roots: **187**
+- Not reachable (candidate unused): **127**
+
+## Candidate Unused By Folder
+- lib/widgets: 15
+- lib/view/admin/event_details/widgets: 11
+- lib/view/admin/event_details/menus_widgets: 10
+- lib/models: 9
+- lib/features/super_admin/companies/widgets/transaction_history/widgets: 7
+- lib/features/admin/admin_guests_management/widgets: 6
+- lib/utils: 6
+- lib/helper: 5
+- lib/view/common/widgets: 5
+- lib/controller/admin_controllers: 3
+- lib/controller: 3
+- lib/services/parsers/file_parser: 3
+- lib/view/admin/event_details/demographic_widgets: 3
+- lib/widgets/buttons: 3
+- lib/controller/global_controllers: 2
+- lib/extensions: 2
+- lib/services/firestore_services: 2
+- lib/services: 2
+- lib/utils/styled_buttons: 2
+- lib/view/admin/event_details: 2
+- lib/view/common/event_details/widgets: 2
+- lib/view/info: 2
+- lib/widgets/examples: 2
+- lib/controller/admin_controllers/admin_event_details_controllers: 1
+- lib/controller/admin_controllers/event_details_controllers: 1
+- lib/controller/admin_controllers/guests_controllers: 1
+- lib/controller/admin_controllers/menu_controllers: 1
+- lib/exeptions: 1
+- lib/features/super_admin/companies/widgets: 1
+- lib/features/super_admin/controllers: 1
+- lib/features/super_admin/sales_people_management/widgets: 1
+- lib/features/super_admin/super_admin_login/controllers: 1
+- lib/features/super_admin/super_admin_management/widgets: 1
+- lib/features/super_admin/widgets: 1
+- lib/layout/guest_layout/controllers: 1
+- lib/layout/guest_layout: 1
+- lib/layout/headers: 1
+- lib/layout/headers/widgets: 1
+- lib/mixins: 1
+- lib/utils/enums: 1
+- lib/view/authentication/login: 1
+- lib/view/authentication/login/widgets: 1
+- lib/view/common: 1
+
+## Used Files
+- lib/controller/admin_controllers/admin_event_details_controllers/admin_event_details_controller.dart
+- lib/controller/admin_controllers/admin_event_details_controllers/venue_photo_manager_controller.dart
+- lib/controller/admin_controllers/event_details_controllers/invitation_letter_controller.dart
+- lib/controller/admin_controllers/menu_controllers/menu_controllers_manager.dart
+- lib/controller/auth_controller/auth_controller.dart
+- lib/controller/auth_controller/email_verification_controller.dart
+- lib/controller/auth_controller/sign_in_controller.dart
+- lib/controller/common_controllers/event_controller.dart
+- lib/controller/common_controllers/event_filter_controller.dart
+- lib/controller/common_controllers/event_list_controller.dart
+- lib/controller/common_controllers/list_of_events_controller.dart
+- lib/controller/global_controllers/events_controller.dart
+- lib/controller/global_controllers/organisation_controller.dart
+- lib/controller/global_controllers/payments_controller.dart
+- lib/controller/global_controllers/snackbar_message_controller.dart
+- lib/controller/global_controllers/venues_controller.dart
+- lib/controller/menus_list_controller.dart
+- lib/controller/menus_screen_controller.dart
+- lib/features/admin/admin_guests_management/controllers/admin_guest_list_controller.dart
+- lib/features/admin/admin_guests_management/view/admin_guest_list.dart
+- lib/features/admin/admin_guests_management/widgets/add_guest_popup.dart
+- lib/features/admin/admin_guests_management/widgets/guest_list_toolbar.dart
+- lib/features/auth/password_reset/controller/password_reset_controller.dart
+- lib/features/auth/password_reset/view/password_reset_page.dart
+- lib/features/super_admin/companies/controllers/assign_free_credits_controller.dart
+- lib/features/super_admin/companies/controllers/companies_controller.dart
+- lib/features/super_admin/companies/view/companies_page.dart
+- lib/features/super_admin/companies/widgets/assign_free_credits_dialog.dart
+- lib/features/super_admin/companies/widgets/blocked_organisation_banner.dart
+- lib/features/super_admin/companies/widgets/companies_content.dart
+- lib/features/super_admin/companies/widgets/companies_empty_state.dart
+- lib/features/super_admin/companies/widgets/companies_filters.dart
+- lib/features/super_admin/companies/widgets/companies_header.dart
+- lib/features/super_admin/companies/widgets/company_card.dart
+- lib/features/super_admin/companies/widgets/company_header.dart
+- lib/features/super_admin/companies/widgets/company_info_header.dart
+- lib/features/super_admin/companies/widgets/company_table_row.dart
+- lib/features/super_admin/companies/widgets/events_stats_card.dart
+- lib/features/super_admin/companies/widgets/salesperson_card.dart
+- lib/features/super_admin/companies/widgets/transaction_history/transaction_history_widget.dart
+- lib/features/super_admin/dashboard/controllers/dashboard_controller.dart
+- lib/features/super_admin/dashboard/view/dashboard_page.dart
+- lib/features/super_admin/dashboard/widgets/dashboard_empty_state.dart
+- lib/features/super_admin/dashboard/widgets/metric_card.dart
+- lib/features/super_admin/global_controllers/sales_people_global_controller.dart
+- lib/features/super_admin/global_controllers/super_admins_global_controller.dart
+- lib/features/super_admin/sales_people_management/controllers/sales_people_management_controller.dart
+- lib/features/super_admin/sales_people_management/view/sales_people_management_page.dart
+- lib/features/super_admin/sales_people_management/widgets/delete_sales_person_dialog.dart
+- lib/features/super_admin/sales_people_management/widgets/sales_people_empty_state.dart
+- lib/features/super_admin/sales_people_management/widgets/sales_people_list.dart
+- lib/features/super_admin/sales_people_management/widgets/sales_person_form_dialog.dart
+- lib/features/super_admin/super_admin_events/controllers/super_admin_event_list_controller.dart
+- lib/features/super_admin/super_admin_events/view/super_admin_page.dart
+- lib/features/super_admin/super_admin_events/widgets/blocked_event_banner.dart
+- lib/features/super_admin/super_admin_events/widgets/super_admin_event_card.dart
+- lib/features/super_admin/super_admin_events/widgets/super_admin_event_list_screen.dart
+- lib/features/super_admin/super_admin_events/widgets/super_admin_list_of_events.dart
+- lib/features/super_admin/super_admin_management/controllers/super_admin_management_controller.dart
+- lib/features/super_admin/super_admin_management/view/super_admin_management_page.dart
+- lib/features/super_admin/super_admin_management/widgets/delete_super_admin_dialog.dart
+- lib/features/super_admin/super_admin_management/widgets/disable_super_admin_dialog.dart
+- lib/features/super_admin/super_admin_management/widgets/super_admin_empty_state.dart
+- lib/features/super_admin/super_admin_management/widgets/super_admin_form_dialog.dart
+- lib/features/super_admin/super_admin_management/widgets/super_admin_list.dart
+- lib/features/super_admin/widgets/admin_navigation_rail_wrapper.dart
+- lib/firebase_options.dart
+- lib/helper/app_border_radius.dart
+- lib/helper/app_padding.dart
+- lib/helper/app_spacing.dart
+- lib/helper/batch_id_generator.dart
+- lib/helper/firestore_helper.dart
+- lib/helper/invitation_code_generator.dart
+- lib/helper/ref_code_generator.dart
+- lib/helper/screen_size.dart
+- lib/helper/validation_helper.dart
+- lib/layout/header_resolver.dart
+- lib/main.dart
+- lib/models/company_summary.dart
+- lib/models/event.dart
+- lib/models/event_questions.dart
+- lib/models/guest_dart.dart
+- lib/models/guest_model.dart
+- lib/models/guest_response.dart
+- lib/models/menu_item.dart
+- lib/models/menu_model.dart
+- lib/models/menu_old.dart
+- lib/models/organisation.dart
+- lib/models/organisation_check_response.dart
+- lib/models/password_reset_request.dart
+- lib/models/payment.dart
+- lib/models/question_set.dart
+- lib/models/snack_bar_message.dart
+- lib/models/super_admin_model.dart
+- lib/models/user_model.dart
+- lib/models/venue.dart
+- lib/services/auth_services.dart
+- lib/services/cloud_functions_services.dart
+- lib/services/company_services.dart
+- lib/services/dashboard_services.dart
+- lib/services/firestore_services/firestore_services.dart
+- lib/services/image_services.dart
+- lib/services/parsers/file_parser/guest_model_csv_parser.dart
+- lib/services/parsers/file_parser/guest_model_xlsx_parser.dart
+- lib/services/password_reset_service.dart
+- lib/services/sales_people_management_services.dart
+- lib/services/shared_pref_services.dart
+- lib/services/storage_services.dart
+- lib/services/super_admin_management_services.dart
+- lib/theme/app_colors.dart
+- lib/theme/app_font_weight.dart
+- lib/theme/app_theme.dart
+- lib/theme/constants.dart
+- lib/theme/styled_app_text.dart
+- lib/utils/collect_ref.dart
+- lib/utils/constantsOld.dart
+- lib/utils/data/us_data.dart
+- lib/utils/date_format_utils.dart
+- lib/utils/enums/date_time_input_type.dart
+- lib/utils/enums/event_status.dart
+- lib/utils/enums/event_type.dart
+- lib/utils/enums/figma_font_weight.dart
+- lib/utils/enums/genders.dart
+- lib/utils/enums/input_type.dart
+- lib/utils/enums/menu_category.dart
+- lib/utils/enums/sizes.dart
+- lib/utils/enums/snack_bar_type.dart
+- lib/utils/enums/sort_type.dart
+- lib/utils/enums/user_type.dart
+- lib/utils/geocoding_helper.dart
+- lib/utils/guest_template_generator.dart
+- lib/utils/loader.dart
+- lib/utils/navigation/app_router.dart
+- lib/utils/navigation/app_routes.dart
+- lib/utils/navigation/custom_error_page.dart
+- lib/utils/navigation/routes.dart
+- lib/utils/static_data.dart
+- lib/view/admin/event_details/admin_event_details.dart
+- lib/view/admin/event_details/widgets/event_summary_section.dart
+- lib/view/admin/event_details/widgets/invitation_letter/dashed_border_painter.dart
+- lib/view/admin/event_details/widgets/invitation_letter/invitation_letter_section.dart
+- lib/view/admin/event_details/widgets/invitation_letter/pdf_viewer_modal.dart
+- lib/view/admin/event_details/widgets/venue_info_section/venue_section_card.dart
+- lib/view/admin/event_details/widgets/venue_info_section/widgets/venue_location_section.dart
+- lib/view/admin/event_details/widgets/venue_info_section/widgets/venue_photos_section.dart
+- lib/view/admin/event_details/widgets/venue_photo_manager.dart
+- lib/view/admin/widgets/sidebar.dart
+- lib/view/admin/widgets/sidebar_footer.dart
+- lib/view/admin/widgets/sidebar_header.dart
+- lib/view/admin/widgets/sidebar_nav_tiles.dart
+- lib/view/authentication/login/email_verification_view.dart
+- lib/view/authentication/login/sign_in_screen.dart
+- lib/view/authentication/login/welcome_view.dart
+- lib/view/authentication/login/widgets/email_verification_card.dart
+- lib/view/authentication/login/widgets/email_verification_info_panel.dart
+- lib/view/authentication/login/widgets/email_verification_listeners.dart
+- lib/view/authentication/login/widgets/sign_in_form.dart
+- lib/view/authentication/login/widgets/sign_in_header.dart
+- lib/view/authentication/login/widgets/sign_in_toggle.dart
+- lib/view/authentication/login/widgets/welcome_background.dart
+- lib/view/authentication/login/widgets/welcome_left_panel.dart
+- lib/view/authentication/login/widgets/welcome_right_panel.dart
+- lib/view/common/widgets/event_card_sections/first_section.dart
+- lib/view/common/widgets/event_card_sections/fourth_section.dart
+- lib/view/common/widgets/event_card_sections/second_section.dart
+- lib/view/common/widgets/event_card_sections/third_section.dart
+- lib/view/common/widgets/event_filter_layouts/desktop_filter_layout.dart
+- lib/view/common/widgets/event_filter_layouts/mobile_filter_layout.dart
+- lib/view/common/widgets/event_filter_layouts/tablet_filter_layout.dart
+- lib/view/common/widgets/event_filter_section.dart
+- lib/widgets/app_bar_custom.dart
+- lib/widgets/app_currency.dart
+- lib/widgets/app_date_time_input_field.dart
+- lib/widgets/app_dropdown_menu.dart
+- lib/widgets/app_primary_button.dart
+- lib/widgets/app_search_input_field.dart
+- lib/widgets/app_secondary_button.dart
+- lib/widgets/app_text_input_field.dart
+- lib/widgets/background_scaffold.dart
+- lib/widgets/buttons/modal_close_button.dart
+- lib/widgets/content_wrapper.dart
+- lib/widgets/dialog_step_header.dart
+- lib/widgets/dialogs/app_dialog.dart
+- lib/widgets/dialogs/dialogs.dart
+- lib/widgets/modals/image_viewer_modal.dart
+- lib/widgets/no_events_state.dart
+- lib/widgets/section_devider.dart
+
+## Unused Files (Safe Candidates)
+- lib/controller/admin_controllers/admin_event_details_controller.dart
+- lib/controller/admin_controllers/admin_event_details_controllers/menu_panel_controller.dart
+- lib/controller/admin_controllers/event_details_controllers/image_event_details_controller.dart
+- lib/controller/admin_controllers/guests_controllers/set_guests_controller.dart
+- lib/controller/admin_controllers/host_controller.dart
+- lib/controller/admin_controllers/menu_controllers/set_menus_controller.dart
+- lib/controller/admin_controllers/responses_controller.dart
+- lib/controller/global_controllers/menu_selection_controller.dart
+- lib/controller/global_controllers/users_and_roles_controller.dart
+- lib/controller/menu_category_controller.dart
+- lib/controller/menus_details_controller.dart
+- lib/controller/venue_screen_controller.dart
+- lib/exeptions/exeptions.dart
+- lib/extensions/guest_response_extensions.dart
+- lib/extensions/string_extensions.dart
+- lib/features/admin/admin_guests_management/widgets/first_section_guest.dart
+- lib/features/admin/admin_guests_management/widgets/fourth_section_guest.dart
+- lib/features/admin/admin_guests_management/widgets/guest_card.dart
+- lib/features/admin/admin_guests_management/widgets/panel_body.dart
+- lib/features/admin/admin_guests_management/widgets/panel_header.dart
+- lib/features/admin/admin_guests_management/widgets/second_section_guest.dart
+- lib/features/super_admin/companies/widgets/info_card.dart
+- lib/features/super_admin/companies/widgets/transaction_history/widgets/transaction_badges.dart
+- lib/features/super_admin/companies/widgets/transaction_history/widgets/transaction_desktop_content.dart
+- lib/features/super_admin/companies/widgets/transaction_history/widgets/transaction_empty_state.dart
+- lib/features/super_admin/companies/widgets/transaction_history/widgets/transaction_header.dart
+- lib/features/super_admin/companies/widgets/transaction_history/widgets/transaction_list_item.dart
+- lib/features/super_admin/companies/widgets/transaction_history/widgets/transaction_mobile_content.dart
+- lib/features/super_admin/companies/widgets/transaction_history/widgets/transaction_toggle_button.dart
+- lib/features/super_admin/controllers/organisation_list_controller.dart
+- lib/features/super_admin/sales_people_management/widgets/sales_person_list_item.dart
+- lib/features/super_admin/super_admin_login/controllers/super_admin_login_controller.dart
+- lib/features/super_admin/super_admin_management/widgets/super_admin_list_item.dart
+- lib/features/super_admin/widgets/organisation_selector.dart
+- lib/helper/app_decoration.dart
+- lib/helper/app_margines.dart
+- lib/helper/fetch_event.dart
+- lib/helper/menu_category_helper.dart
+- lib/helper/validation.dart
+- lib/layout/guest_layout/controllers/guest_layout_controller.dart
+- lib/layout/guest_layout/guest_page_wrapper.dart
+- lib/layout/headers/event_list_header.dart
+- lib/layout/headers/widgets/header_back_button.dart
+- lib/mixins/selected_event_mixin.dart
+- lib/models/demographic_response_model.dart
+- lib/models/form_step_model.dart
+- lib/models/host_questions.dart
+- lib/models/host_questions_option.dart
+- lib/models/invitation_status.dart
+- lib/models/menu_selection_response_model.dart
+- lib/models/message.dart
+- lib/models/organisation_user_role.dart
+- lib/models/user_with_role.dart
+- lib/services/firestore_services/invitation_response_services.dart
+- lib/services/firestore_services/user_and_role_firestore_services.dart
+- lib/services/guest_firestore_services.dart
+- lib/services/guest_responses_service.dart
+- lib/services/parsers/file_parser/csv_parser.dart
+- lib/services/parsers/file_parser/file_parser_abstract.dart
+- lib/services/parsers/file_parser/xlsl_parser.dart
+- lib/utils/additional_description_shower.dart
+- lib/utils/enums/attachment_type.dart
+- lib/utils/icons.dart
+- lib/utils/money_helper.dart
+- lib/utils/organisation_form_keys.dart
+- lib/utils/response_flow_helper.dart
+- lib/utils/snackbar_utils.dart
+- lib/utils/styled_buttons/styled_icon_button.dart
+- lib/utils/styled_buttons/styled_text_button.dart
+- lib/view/admin/event_details/demographic_widgets/demographic_constants.dart
+- lib/view/admin/event_details/demographic_widgets/demographic_info_card.dart
+- lib/view/admin/event_details/demographic_widgets/demographic_question_card.dart
+- lib/view/admin/event_details/event_demographic_analyzer_page.dart
+- lib/view/admin/event_details/event_menu_analyzer_page.dart
+- lib/view/admin/event_details/menus_widgets/food_type_icon.dart
+- lib/view/admin/event_details/menus_widgets/menu_constants.dart
+- lib/view/admin/event_details/menus_widgets/menu_filter_chip.dart
+- lib/view/admin/event_details/menus_widgets/menu_header_card.dart
+- lib/view/admin/event_details/menus_widgets/menu_info_cards.dart
+- lib/view/admin/event_details/menus_widgets/menu_item_card.dart
+- lib/view/admin/event_details/menus_widgets/menu_progress_banner.dart
+- lib/view/admin/event_details/menus_widgets/menu_search_filters.dart
+- lib/view/admin/event_details/menus_widgets/menu_summary_pill.dart
+- lib/view/admin/event_details/menus_widgets/menu_widgets.dart
+- lib/view/admin/event_details/widgets/demographic_constants.dart
+- lib/view/admin/event_details/widgets/demographic_info_card.dart
+- lib/view/admin/event_details/widgets/demographic_question_card.dart
+- lib/view/admin/event_details/widgets/event_details_image.dart
+- lib/view/admin/event_details/widgets/invitation_letter_section.dart
+- lib/view/admin/event_details/widgets/menu_expansion_panel_widget.dart
+- lib/view/admin/event_details/widgets/menu_item_row.dart
+- lib/view/admin/event_details/widgets/menu_panel_body.dart
+- lib/view/admin/event_details/widgets/menu_panel_item.dart
+- lib/view/admin/event_details/widgets/menu_selection_dialog.dart
+- lib/view/admin/event_details/widgets/search_dropdown.dart
+- lib/view/authentication/login/email_validation_view copy.dart
+- lib/view/authentication/login/widgets/sign_in_screen FirebaseUI Auth.dart
+- lib/view/common/event_details/widgets/cover_image.dart
+- lib/view/common/event_details/widgets/event _info_section.dart
+- lib/view/common/event_list_screen.dart
+- lib/view/common/widgets/event_card.dart
+- lib/view/common/widgets/event_list_header_old.dart
+- lib/view/common/widgets/list_of_events.dart
+- lib/view/common/widgets/search_field.dart
+- lib/view/common/widgets/sort_events_old.dart
+- lib/view/info/about_view.dart
+- lib/view/info/contact_view.dart
+- lib/widgets/app_bar_old.dart
+- lib/widgets/app_future_builder.dart
+- lib/widgets/app_multiline_text_field.dart
+- lib/widgets/app_scaffold.dart
+- lib/widgets/buttons/back_button.dart
+- lib/widgets/buttons/image_action_button.dart
+- lib/widgets/buttons/styled_back_button.dart
+- lib/widgets/date_time_picker.dart
+- lib/widgets/empty_state.dart
+- lib/widgets/event_details_header.dart
+- lib/widgets/event_loader.dart
+- lib/widgets/event_status_widget.dart
+- lib/widgets/examples/date_time_input_example.dart
+- lib/widgets/examples/example_multi_step_form.dart
+- lib/widgets/form_step_header.dart
+- lib/widgets/guest_responses.dart
+- lib/widgets/image_picker.dart
+- lib/widgets/page_header.dart
+- lib/widgets/service_type_widget.dart
+- lib/widgets/welcome_app_bar.dart
+
+## Safety Notes
+- A file is marked unused only when it is not reachable from route roots through static imports/exports/parts.
+- If a file is used only by code generation, reflection, runtime string lookups, or external tooling, it can appear unused in static analysis.
+- Recommended process: run cleanup script in dry-run mode first, then apply, then run `flutter analyze` and smoke test admin/sales routes.

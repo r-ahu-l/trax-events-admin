@@ -24,6 +24,7 @@ extension UserRoleExtension on UserRole {
   static UserRole fromFirestore(String firestoreValue) {
     switch (firestoreValue.toLowerCase()) {
       case 'super_admin':
+      case 'superadmin':
         return UserRole.superAdmin;
       case 'admin':
         return UserRole.admin;
@@ -34,6 +35,7 @@ extension UserRoleExtension on UserRole {
       case 'planner':
         return UserRole.planner;
       case 'sales_person':
+      case 'salesperson':
         return UserRole.salesPerson;
       default:
         return UserRole.guest; // Default fallback

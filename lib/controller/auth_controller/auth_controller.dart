@@ -157,23 +157,43 @@ class AuthController extends GetxController {
     }
 
     print('🔍 loadUserProfile: Current user: ${currentUser.email}');
+    print('🔍 loadUserProfile: Firebase Auth UID: ${currentUser.uid}');
 
     try {
-      // First, check users collection for super admin role
-      print('🔍 loadUserProfile: Fetching user document...');
-      final userDoc = await FirebaseFirestore.instance
+      // First try to find user document by UID (preferred)
+      print('🔍 loadUserProfile: Fetching user document by UID...');
+      var userDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(currentUser.uid)
           .get();
 
+      // If not found by UID, try to find by email
+      if (!userDoc.exists && currentUser.email != null) {
+        print('🔍 loadUserProfile: Not found by UID, searching by email...');
+        final querySnapshot = await FirebaseFirestore.instance
+            .collection('users')
+            .where('email', isEqualTo: currentUser.email)
+            .limit(1)
+            .get();
+
+        if (querySnapshot.docs.isNotEmpty) {
+          userDoc = querySnapshot.docs.first;
+          print(
+              '🔍 loadUserProfile: Found user document by email at: ${userDoc.id}');
+        }
+      }
+
       print('🔍 loadUserProfile: User document exists: ${userDoc.exists}');
+      print('🔍 loadUserProfile: Document ID: ${userDoc.id}');
 
       if (userDoc.exists) {
         final data = userDoc.data()!;
         final roleString = data['role'] as String? ?? '';
         final orgId = data['organisationId'] as String?;
+        final userIdField = data['userId'] as String?;
 
         print('🔍 loadUserProfile: Role: $roleString, OrgId: $orgId');
+        print('🔍 loadUserProfile: userId field in doc: $userIdField');
 
         // Use the extension method to properly convert from Firestore format
         userRole.value = UserRoleExtension.fromFirestore(roleString);

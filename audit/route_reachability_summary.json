@@ -1,0 +1,10 @@
+{
+  "timestamp": "2026-03-02T11:46:44.558Z",
+  "roots": [
+    "lib/main.dart",
+    "lib/utils/navigation/app_router.dart"
+  ],
+  "totalDartFiles": 314,
+  "usedDartFiles": 187,
+  "unusedDartFiles": 127
+}
