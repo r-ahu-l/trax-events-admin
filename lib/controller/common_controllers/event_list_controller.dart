@@ -3,7 +3,6 @@ import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dar
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
 import 'package:trax_admin_portal/models/event.dart';
 import 'package:trax_admin_portal/services/cloud_functions_services.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
 import 'package:trax_admin_portal/utils/enums/event_status.dart';
 import 'package:trax_admin_portal/utils/enums/sort_type.dart';
@@ -12,7 +11,6 @@ import 'package:trax_admin_portal/utils/enums/sort_type.dart';
 /// Extend this class to create specific user type controllers (host, guest, etc.)
 /// that need event management capabilities.
 class EventListController extends GetxController {
-  FirestoreServices firestoreServices = Get.find<FirestoreServices>();
   StorageServices storageServices = Get.find<StorageServices>();
   AuthController authController = Get.find<AuthController>();
   CloudFunctionsService cloudFunctionsService =
@@ -50,7 +48,7 @@ class EventListController extends GetxController {
       }
 
       List<Event> eventsResult =
-          await firestoreServices.getAllEvents(organisationId);
+          await cloudFunctionsService.getAllEvents(organisationId);
       eventsResult = await Future.wait(
           eventsResult.map((e) => storageServices.loadImage(e)));
       //load urls before assigning to events
@@ -157,7 +155,7 @@ class EventListController extends GetxController {
     try {
       String eventId = selectedEvent.value!.eventId!;
 
-      await firestoreServices.deleteEvent(eventId);
+      await cloudFunctionsService.deleteEvent(eventId);
       events.removeWhere((event) => event.eventId == eventId);
       filteredEvents.assignAll(events);
       print('Event deleted successfully');
@@ -179,7 +177,10 @@ class EventListController extends GetxController {
       String eventId = selectedEvent.value!.eventId!;
 
       // Update status in Firestore
-      await firestoreServices.updateEventStatus(eventId, EventStatus.published);
+      await cloudFunctionsService.updateEventStatus(
+        eventId,
+        EventStatus.published,
+      );
 
       // Update local event object
       Event updatedEvent = selectedEvent.value!.copyWith(
@@ -233,7 +234,7 @@ class EventListController extends GetxController {
       await cloudFunctionsService.blockEvent(eventId);
 
       // Update local event lists to reflect the block
-      final updatedEvents = await firestoreServices.getAllEvents(
+      final updatedEvents = await cloudFunctionsService.getAllEvents(
         authController.organisationId.value!,
       );
       events.assignAll(
@@ -261,7 +262,7 @@ class EventListController extends GetxController {
       await cloudFunctionsService.unblockEvent(eventId);
 
       // Update local event lists to reflect the unblock
-      final updatedEvents = await firestoreServices.getAllEvents(
+      final updatedEvents = await cloudFunctionsService.getAllEvents(
         authController.organisationId.value!,
       );
       events.assignAll(

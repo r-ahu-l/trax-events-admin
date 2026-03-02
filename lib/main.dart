@@ -15,7 +15,6 @@ import 'package:trax_admin_portal/services/storage_services.dart';
 import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/theme/app_theme.dart';
 import 'package:trax_admin_portal/utils/navigation/app_router.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
 import 'package:url_strategy/url_strategy.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:nominatim_geocoding/nominatim_geocoding.dart';
@@ -43,7 +42,6 @@ Future<void> main() async {
 
   Get.lazyPut<AuthController>(() => AuthController(), fenix: true);
   Get.lazyPut<SharedPrefServices>(() => SharedPrefServices(), fenix: true);
-  Get.lazyPut<FirestoreServices>(() => FirestoreServices(), fenix: true);
   Get.lazyPut<StorageServices>(() => StorageServices(), fenix: true);
   Get.lazyPut<CloudFunctionsService>(() => CloudFunctionsService(),
       fenix: true);

@@ -1,10 +1,29 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:get/get.dart';
+import 'package:trax_admin_portal/models/company_summary.dart';
 import 'package:trax_admin_portal/models/event.dart';
 import 'package:trax_admin_portal/models/guest_model.dart';
-import '../models/organisation.dart';
-import '../models/organisation_check_response.dart';
+import 'package:trax_admin_portal/models/menu_item.dart';
+import 'package:trax_admin_portal/models/menu_model.dart';
+import 'package:trax_admin_portal/models/organisation.dart';
+import 'package:trax_admin_portal/models/organisation_check_response.dart';
+import 'package:trax_admin_portal/models/question_set.dart';
+import 'package:trax_admin_portal/models/super_admin_model.dart';
+import 'package:trax_admin_portal/models/venue.dart';
+import 'package:trax_admin_portal/utils/enums/event_status.dart';
+
+class _FunctionDocSnapshotAdapter {
+  final Map<String, dynamic> _data;
+  _FunctionDocSnapshotAdapter(this._data);
+
+  Map<String, dynamic> data() => _data;
+}
 
 class CloudFunctionsService extends GetxService {
   late final FirebaseFunctions _functions;
@@ -97,6 +116,754 @@ class CloudFunctionsService extends GetxService {
     }
   }
 
+  Future<Map<String, dynamic>> _callMapFunction(
+    String name,
+    Map<String, dynamic> payload, {
+    Duration? timeout,
+  }) async {
+    final callable = timeout == null
+        ? _functions.httpsCallable(name)
+        : _functions.httpsCallable(
+            name,
+            options: HttpsCallableOptions(timeout: timeout),
+          );
+
+    final result = await callable.call(payload);
+    if (result.data is! Map) {
+      throw Exception('Cloud function $name returned invalid response');
+    }
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<Map<String, dynamic>> loginBySalesAndAdmin({
+    required String email,
+    required String password,
+  }) async {
+    final apiKey = Firebase.app().options.apiKey.trim();
+    if (apiKey.isEmpty) {
+      throw Exception('Firebase API key is missing from app configuration');
+    }
+
+    return _callMapFunction(
+      'loginBySalesAndAdmin',
+      {
+        'email': email.trim().toLowerCase(),
+        'password': password,
+        'apiKey': apiKey,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Map<String, dynamic> _asMap(dynamic value, String label) {
+    if (value is Map) return Map<String, dynamic>.from(value);
+    throw Exception('Expected map for $label');
+  }
+
+  List<Map<String, dynamic>> _asMapList(dynamic value) {
+    if (value is! List) return <Map<String, dynamic>>[];
+    return value
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  DateTime? _parseDate(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is Timestamp) return value.toDate();
+    if (value is String) return DateTime.tryParse(value);
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    if (value is Map) {
+      final map = Map<String, dynamic>.from(value);
+      final seconds = map['_seconds'] ?? map['seconds'];
+      final nanoseconds = map['_nanoseconds'] ?? map['nanoseconds'] ?? 0;
+      if (seconds is int) {
+        return DateTime.fromMillisecondsSinceEpoch(
+          seconds * 1000 + (nanoseconds is int ? nanoseconds ~/ 1000000 : 0),
+        );
+      }
+    }
+    return null;
+  }
+
+  dynamic _toCallableData(dynamic value) {
+    if (value == null) return null;
+    if (value is Timestamp) return value.toDate().toIso8601String();
+    if (value is DateTime) return value.toIso8601String();
+    if (value is List) return value.map(_toCallableData).toList();
+    if (value is Map) {
+      return value.map(
+        (key, v) => MapEntry(key.toString(), _toCallableData(v)),
+      );
+    }
+    return value;
+  }
+
+  Event _eventFromCallableMap(Map<String, dynamic> raw) {
+    final data = Map<String, dynamic>.from(raw);
+
+    for (final key in ['startDateTime', 'endDateTime', 'rsvpDeadline']) {
+      final parsed = _parseDate(data[key]);
+      if (parsed != null) {
+        data[key] = parsed;
+      }
+    }
+
+    return Event.fromFirestore(_FunctionDocSnapshotAdapter(data));
+  }
+
+  Venue _venueFromCallableMap(Map<String, dynamic> raw) {
+    final data = Map<String, dynamic>.from(raw);
+    final address = data['address'] is Map
+        ? Map<String, dynamic>.from(data['address'] as Map)
+        : <String, dynamic>{};
+
+    return Venue(
+      venueID: (data['venueID'] ?? data['docId'])?.toString(),
+      organisationId: (data['organisationId'] ?? '').toString(),
+      name: (data['name'] ?? '').toString(),
+      description: data['description'] as String?,
+      photoPath: data['photoPath'] as String?,
+      photoPaths:
+          (data['photoPaths'] as List?)?.map((e) => e.toString()).toList(),
+      createdAt: _parseDate(data['createdAt']),
+      modifiedAt: _parseDate(data['modifiedAt']),
+      isDisabled: data['isDisabled'] == true,
+      street: (address['street'] ?? '').toString(),
+      city: (address['city'] ?? '').toString(),
+      zip: (address['zip'] ?? '').toString(),
+      state: (address['state'] ?? '').toString(),
+      country: (address['country'] ?? '').toString(),
+    );
+  }
+
+  GuestModel _guestFromCallableMap(Map<String, dynamic> raw) {
+    final data = Map<String, dynamic>.from(raw);
+    final createdAt = _parseDate(data['createdAt']);
+    final modifiedAt = _parseDate(data['modifiedAt']);
+    if (createdAt != null) data['createdAt'] = createdAt;
+    if (modifiedAt != null) data['modifiedAt'] = modifiedAt;
+    return GuestModel.fromFirestore(data, data['docId']?.toString());
+  }
+
+  MenuModel _menuFromCallableMap(Map<String, dynamic> raw) {
+    final data = Map<String, dynamic>.from(raw);
+    data['createdAt'] = _parseDate(data['createdAt']);
+    data['updatedAt'] = _parseDate(data['updatedAt']);
+    final id = (data['menuId'] ?? data['docId'] ?? '').toString();
+    return MenuModel(
+      id: id,
+      organisationId: (data['organisationId'] ?? '').toString(),
+      name: (data['name'] ?? data['title'] ?? '').toString(),
+      description: data['description']?.toString(),
+      coverImagePath: data['coverImagePath']?.toString(),
+      imageUrl: data['imageUrl']?.toString(),
+      isDisabled: data['isDisabled'] == true,
+      createdAt: data['createdAt'] as DateTime?,
+      updatedAt: data['updatedAt'] as DateTime?,
+    );
+  }
+
+  MenuItem _menuItemFromCallableMap(Map<String, dynamic> raw) {
+    final data = Map<String, dynamic>.from(raw);
+    final createdAt = _parseDate(data['createdAt']);
+    final updatedAt = _parseDate(data['updatedAt']);
+    if (createdAt != null) data['createdAt'] = createdAt;
+    if (updatedAt != null) data['updatedAt'] = updatedAt;
+    return MenuItem.fromFirestore(
+      data,
+      (data['menuItemId'] ?? data['docId'])?.toString(),
+    );
+  }
+
+  QuestionSet _questionSetFromCallableMap(Map<String, dynamic> raw) {
+    final data = Map<String, dynamic>.from(raw);
+    return QuestionSet(
+      id: (data['docId'] ?? data['questionSetId'] ?? '').toString(),
+      questionSetId: (data['questionSetId'] ?? data['docId'] ?? '').toString(),
+      title: (data['title'] ?? '').toString(),
+      celebrationType: (data['celebrationType'] ?? '').toString(),
+      description: (data['description'] ?? '').toString(),
+      userId: (data['userId'] ?? '').toString(),
+      isDisabled: data['isDisabled'] == true,
+      createdDate: _parseDate(data['createdDate']),
+      modifiedDate: _parseDate(data['modifiedDate']),
+    );
+  }
+
+  CompanySummary _companySummaryFromCallableMap(Map<String, dynamic> raw) {
+    final data = Map<String, dynamic>.from(raw);
+    final eventCountRaw = data['eventCount'];
+
+    return CompanySummary(
+      organisationId:
+          (data['organisationId'] ?? data['docId'] ?? '').toString(),
+      companyName:
+          (data['companyName'] ?? data['name'] ?? 'Unknown').toString(),
+      eventCount: eventCountRaw is int
+          ? eventCountRaw
+          : int.tryParse(eventCountRaw?.toString() ?? '0') ?? 0,
+      salesPersonId: data['salesPersonId']?.toString(),
+      salesPersonName: data['salesPersonName']?.toString(),
+      salesPersonEmail: data['salesPersonEmail']?.toString(),
+      createdAt: _parseDate(data['createdAt']),
+      isDisabled: data['isDisabled'] == true,
+    );
+  }
+
+  SuperAdminModel _superAdminFromCallableMap(Map<String, dynamic> raw) {
+    final data = Map<String, dynamic>.from(raw);
+    return SuperAdminModel(
+      docId: (data['docId'] ?? data['userId'] ?? '').toString(),
+      superAdminId:
+          (data['superAdminId'] ?? data['userId'] ?? data['docId'])?.toString(),
+      name: (data['name'] ?? '').toString(),
+      email: (data['email'] ?? '').toString(),
+      phoneNumber: data['phoneNumber']?.toString(),
+      createdAt: _parseDate(data['createdAt']),
+      modifiedAt: _parseDate(data['modifiedAt']),
+      isDisabled: data['isDisabled'] == true,
+      isDeleted: data['isDeleted'] == true,
+    );
+  }
+
+  int _toInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '0') ?? 0;
+  }
+
+  Map<String, dynamic> _eventToCallablePayload(Event event) {
+    final map = Map<String, dynamic>.from(event.toJson());
+    map.remove('createdAt');
+    map.remove('updatedAt');
+    return _toCallableData(map) as Map<String, dynamic>;
+  }
+
+  Map<String, dynamic> _guestToCallablePayload(GuestModel guest) {
+    return <String, dynamic>{
+      if (guest.guestId != null && guest.guestId!.isNotEmpty)
+        'guestId': guest.guestId,
+      'name': guest.name,
+      'email': guest.email,
+      'eventId': guest.eventId,
+      if (guest.address != null) 'address': guest.address,
+      if (guest.city != null) 'city': guest.city,
+      if (guest.state != null) 'state': guest.state,
+      if (guest.country != null) 'country': guest.country,
+      if (guest.gender != null) 'gender': guest.gender!.name,
+      'isDisabled': guest.isDisabled,
+      'isInvited': guest.isInvited,
+      'maxGuestInvite': guest.maxGuestInvite,
+      if (guest.groupId != null && guest.groupId!.isNotEmpty)
+        'groupId': guest.groupId,
+      'isCompanion': guest.isCompanion,
+      if (guest.batchId != null && guest.batchId!.isNotEmpty)
+        'batchId': guest.batchId,
+    };
+  }
+
+  Map<String, dynamic> _venueToCallablePayload(Venue venue) {
+    return <String, dynamic>{
+      if (venue.venueID != null && venue.venueID!.isNotEmpty)
+        'venueID': venue.venueID,
+      'organisationId': venue.organisationId,
+      'name': venue.name,
+      'description': venue.description,
+      'photoPath': venue.photoPath,
+      if (venue.photoPaths != null) 'photoPaths': venue.photoPaths,
+      'isDisabled': venue.isDisabled,
+      'address': {
+        'street': venue.street,
+        'city': venue.city,
+        'zip': venue.zip,
+        'state': venue.state,
+        'country': venue.country,
+      },
+      if (venue.createdAt != null)
+        'createdAt': venue.createdAt!.toIso8601String(),
+      if (venue.modifiedAt != null)
+        'modifiedAt': venue.modifiedAt!.toIso8601String(),
+    };
+  }
+
+  Future<Organisation> getOrganisation(String organisationId) async {
+    final response = await _callMapFunction(
+      'getOrganisationBySalesAndAdmin',
+      {'organisationId': organisationId},
+      timeout: const Duration(seconds: 30),
+    );
+    final organisationMap = _asMap(response['organisation'], 'organisation');
+    return Organisation.fromJson(organisationMap);
+  }
+
+  Future<List<Organisation>> getAllOrganisations() async {
+    final response = await _callMapFunction(
+      'getAllOrganisationsBySalesAndAdmin',
+      const <String, dynamic>{},
+      timeout: const Duration(seconds: 30),
+    );
+
+    return _asMapList(response['organisations'])
+        .map(Organisation.fromJson)
+        .toList();
+  }
+
+  Future<Organisation> updateOrganisation(Organisation organisation) async {
+    final response = await _callMapFunction(
+      'updateOrganisationBySalesAndAdmin',
+      {'organisation': organisation.toJson()},
+      timeout: const Duration(seconds: 30),
+    );
+
+    final organisationMap = _asMap(response['organisation'], 'organisation');
+    return Organisation.fromJson(organisationMap);
+  }
+
+  Future<List<CompanySummary>> getCompaniesWithEventCounts({
+    String? salesPersonId,
+  }) async {
+    final response = await _callMapFunction(
+      'getCompaniesWithEventCountsBySalesAndAdmin',
+      {
+        if (salesPersonId != null && salesPersonId.trim().isNotEmpty)
+          'salesPersonId': salesPersonId.trim(),
+      },
+      timeout: const Duration(seconds: 45),
+    );
+
+    return _asMapList(response['companies'])
+        .map(_companySummaryFromCallableMap)
+        .toList();
+  }
+
+  Future<CompanySummary?> getCompanySummary(String organisationId) async {
+    try {
+      final response = await _callMapFunction(
+        'getCompanySummaryBySalesAndAdmin',
+        {'organisationId': organisationId},
+        timeout: const Duration(seconds: 30),
+      );
+      return _companySummaryFromCallableMap(
+        _asMap(response['company'], 'company'),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'not-found') return null;
+      rethrow;
+    }
+  }
+
+  Future<void> assignSalesPersonToCompany(
+    String organisationId,
+    String salesPersonId,
+  ) async {
+    await _callMapFunction(
+      'assignSalesPersonToCompanyBySalesAndAdmin',
+      {
+        'organisationId': organisationId,
+        'salesPersonId': salesPersonId,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<void> removeSalesPersonFromCompany(String organisationId) async {
+    await _callMapFunction(
+      'removeSalesPersonFromCompanyBySalesAndAdmin',
+      {'organisationId': organisationId},
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<Map<String, int>> getDashboardMetrics({String? salesPersonId}) async {
+    final response = await _callMapFunction(
+      'getDashboardMetricsBySalesAndAdmin',
+      {
+        if (salesPersonId != null && salesPersonId.trim().isNotEmpty)
+          'salesPersonId': salesPersonId.trim(),
+      },
+      timeout: const Duration(seconds: 45),
+    );
+
+    return {
+      'guests': _toInt(response['guests']),
+      'events': _toInt(response['events']),
+      'organisations': _toInt(response['organisations']),
+      'salesPeople': _toInt(response['salesPeople']),
+    };
+  }
+
+  Future<List<SuperAdminModel>> getAllSuperAdmins({
+    bool includeDisabled = false,
+    bool includeDeleted = false,
+  }) async {
+    final response = await _callMapFunction(
+      'getAllSuperAdminsBySalesAndAdmin',
+      {
+        'includeDisabled': includeDisabled,
+        'includeDeleted': includeDeleted,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+
+    return _asMapList(response['superAdmins'])
+        .map(_superAdminFromCallableMap)
+        .toList();
+  }
+
+  Future<SuperAdminModel?> getSuperAdminById(String superAdminId) async {
+    try {
+      final response = await _callMapFunction(
+        'getSuperAdminByIdBySalesAndAdmin',
+        {'superAdminId': superAdminId},
+        timeout: const Duration(seconds: 30),
+      );
+      return _superAdminFromCallableMap(
+        _asMap(response['superAdmin'], 'superAdmin'),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'not-found') return null;
+      rethrow;
+    }
+  }
+
+  Future<List<Event>> getAllEvents(String organisationId) async {
+    final response = await _callMapFunction(
+      'getAllEventsBySalesAndAdmin',
+      {'organisationId': organisationId},
+      timeout: const Duration(seconds: 45),
+    );
+
+    return _asMapList(response['events']).map(_eventFromCallableMap).toList();
+  }
+
+  Future<Event> getEventById(String eventId) async {
+    final response = await _callMapFunction(
+      'getEventByIdBySalesAndAdmin',
+      {'eventId': eventId},
+      timeout: const Duration(seconds: 30),
+    );
+    final eventMap = _asMap(response['event'], 'event');
+    return _eventFromCallableMap(eventMap);
+  }
+
+  Future<void> updateEvent(Event event) async {
+    await _callMapFunction(
+      'updateEventBySalesAndAdmin',
+      {
+        'eventId': event.eventId,
+        'event': _eventToCallablePayload(event),
+      },
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<void> deleteEvent(String eventId) async {
+    await _callMapFunction(
+      'deleteEventBySalesAndAdmin',
+      {'eventId': eventId},
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<void> updateEventFields(
+    String eventId,
+    Map<String, dynamic> fields,
+  ) async {
+    final payloadFields = <String, dynamic>{};
+    final deletedFields = <String>[];
+
+    fields.forEach((key, value) {
+      if (value is FieldValue) {
+        deletedFields.add(key);
+      } else {
+        payloadFields[key] = _toCallableData(value);
+      }
+    });
+
+    await _callMapFunction(
+      'updateEventFieldsBySalesAndAdmin',
+      {
+        'eventId': eventId,
+        'fields': payloadFields,
+        'deletedFields': deletedFields,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<void> updateEventStatus(String eventId, EventStatus status) async {
+    await _callMapFunction(
+      'updateEventStatusBySalesAndAdmin',
+      {
+        'eventId': eventId,
+        'status': status.name,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<void> chooseDemographicSetForEvent(
+    String eventId,
+    String questionSetId,
+  ) async {
+    await _callMapFunction(
+      'chooseDemographicSetForEventBySalesAndAdmin',
+      {
+        'eventId': eventId,
+        'questionSetId': questionSetId,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<List<Venue>> getVenues(String organisationId) async {
+    final response = await _callMapFunction(
+      'getVenuesBySalesAndAdmin',
+      {'organisationId': organisationId},
+      timeout: const Duration(seconds: 30),
+    );
+    return _asMapList(response['venues']).map(_venueFromCallableMap).toList();
+  }
+
+  Future<Venue> getVenueById(String venueId) async {
+    final response = await _callMapFunction(
+      'getVenueByIdBySalesAndAdmin',
+      {'venueId': venueId},
+      timeout: const Duration(seconds: 30),
+    );
+    final venueMap = _asMap(response['venue'], 'venue');
+    return _venueFromCallableMap(venueMap);
+  }
+
+  Future<Venue> updateVenue(Venue venue) async {
+    final response = await _callMapFunction(
+      'updateVenueBySalesAndAdmin',
+      {
+        'venueId': venue.venueID,
+        'venue': _venueToCallablePayload(venue),
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    final venueMap = _asMap(response['venue'], 'venue');
+    return _venueFromCallableMap(venueMap);
+  }
+
+  Future<void> deleteVenue(String venueId) async {
+    await _callMapFunction(
+      'deleteVenueBySalesAndAdmin',
+      {'venueId': venueId},
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<GuestModel> saveGuest(GuestModel guest) async {
+    final response = await _callMapFunction(
+      'saveGuestBySalesAndAdmin',
+      {'guest': _guestToCallablePayload(guest)},
+      timeout: const Duration(seconds: 30),
+    );
+    final guestMap = _asMap(response['guest'], 'guest');
+    return _guestFromCallableMap(guestMap);
+  }
+
+  Future<GuestModel> updateGuest(GuestModel guest) async {
+    final response = await _callMapFunction(
+      'updateGuestBySalesAndAdmin',
+      {
+        'guestId': guest.guestId,
+        'guest': _guestToCallablePayload(guest),
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    final guestMap = _asMap(response['guest'], 'guest');
+    return _guestFromCallableMap(guestMap);
+  }
+
+  Future<void> deleteGuest(String guestId) async {
+    await _callMapFunction(
+      'deleteGuestBySalesAndAdmin',
+      {'guestId': guestId},
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<Map<String, dynamic>?> getCurrentUserProfile() async {
+    final response = await _callMapFunction(
+      'getCurrentUserProfileBySalesAndAdmin',
+      const <String, dynamic>{},
+      timeout: const Duration(seconds: 30),
+    );
+    final profile = response['profile'];
+    if (profile == null) return null;
+    return _asMap(profile, 'profile');
+  }
+
+  Future<Map<String, dynamic>> ensureCurrentUserProfile({
+    String? email,
+    String? displayName,
+  }) async {
+    final response = await _callMapFunction(
+      'ensureCurrentUserProfileBySalesAndAdmin',
+      {
+        if (email != null) 'email': email,
+        if (displayName != null) 'displayName': displayName,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    return _asMap(response['profile'], 'profile');
+  }
+
+  Future<List<MenuModel>> getMenus({String? organisationId}) async {
+    final response = await _callMapFunction(
+      'getMenusBySalesAndAdmin',
+      {
+        if (organisationId != null && organisationId.isNotEmpty)
+          'organisationId': organisationId,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    return _asMapList(response['menus']).map(_menuFromCallableMap).toList();
+  }
+
+  Future<MenuModel> createMenu({
+    required String organisationId,
+    required String name,
+    String? description,
+    String? coverImagePath,
+    String? imageUrl,
+    bool isDisabled = false,
+  }) async {
+    final response = await _callMapFunction(
+      'createMenuBySalesAndAdmin',
+      {
+        'menu': {
+          'organisationId': organisationId,
+          'name': name,
+          'description': description,
+          'coverImagePath': coverImagePath,
+          'imageUrl': imageUrl,
+          'isDisabled': isDisabled,
+        },
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    return _menuFromCallableMap(_asMap(response['menu'], 'menu'));
+  }
+
+  Future<MenuModel> updateMenuFields(
+    String menuId,
+    Map<String, dynamic> fields,
+  ) async {
+    final response = await _callMapFunction(
+      'updateMenuFieldsBySalesAndAdmin',
+      {
+        'menuId': menuId,
+        'fields': _toCallableData(fields),
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    return _menuFromCallableMap(_asMap(response['menu'], 'menu'));
+  }
+
+  Future<void> deleteMenuAndItems(String menuId) async {
+    await _callMapFunction(
+      'deleteMenuAndItemsBySalesAndAdmin',
+      {'menuId': menuId},
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<List<MenuItem>> getMenuItemsForMenu(String menuId) async {
+    final response = await _callMapFunction(
+      'getMenuItemsForMenuBySalesAndAdmin',
+      {'menuId': menuId},
+      timeout: const Duration(seconds: 30),
+    );
+    return _asMapList(response['menuItems'])
+        .map(_menuItemFromCallableMap)
+        .toList();
+  }
+
+  Future<MenuItem?> getMenuItemById(String menuItemId) async {
+    try {
+      final response = await _callMapFunction(
+        'getMenuItemByIdBySalesAndAdmin',
+        {'menuItemId': menuItemId},
+        timeout: const Duration(seconds: 30),
+      );
+      return _menuItemFromCallableMap(_asMap(response['menuItem'], 'menuItem'));
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'not-found') return null;
+      rethrow;
+    }
+  }
+
+  Future<List<MenuItem>> getMenuItemsByIds(List<String> menuItemIds) async {
+    final cleaned = menuItemIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (cleaned.isEmpty) return const [];
+
+    final response = await _callMapFunction(
+      'getMenuItemsByIdsBySalesAndAdmin',
+      {'menuItemIds': cleaned},
+      timeout: const Duration(seconds: 30),
+    );
+    return _asMapList(response['menuItems'])
+        .map(_menuItemFromCallableMap)
+        .toList();
+  }
+
+  Future<List<QuestionSet>> getDemographicQuestionSets({
+    String? organisationId,
+    String? userId,
+  }) async {
+    final response = await _callMapFunction(
+      'getDemographicQuestionSetsBySalesAndAdmin',
+      {
+        if (organisationId != null && organisationId.isNotEmpty)
+          'organisationId': organisationId,
+        if (userId != null && userId.isNotEmpty) 'userId': userId,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    return _asMapList(response['questionSets'])
+        .map(_questionSetFromCallableMap)
+        .toList();
+  }
+
+  Future<List<GuestModel>> getGuestsByEvent(String eventId) async {
+    final response = await _callMapFunction(
+      'getGuestsByEventBySalesAndAdmin',
+      {'eventId': eventId},
+      timeout: const Duration(seconds: 30),
+    );
+    return _asMapList(response['guests']).map(_guestFromCallableMap).toList();
+  }
+
+  Future<GuestModel> getGuestById(String guestId) async {
+    final response = await _callMapFunction(
+      'getGuestByIdBySalesAndAdmin',
+      {'guestId': guestId},
+      timeout: const Duration(seconds: 30),
+    );
+    return _guestFromCallableMap(_asMap(response['guest'], 'guest'));
+  }
+
+  Future<int> markGuestsInvited(List<String> guestIds) async {
+    final response = await _callMapFunction(
+      'markGuestsInvitedBySalesAndAdmin',
+      {'guestIds': guestIds},
+      timeout: const Duration(seconds: 30),
+    );
+    final rawCount = response['updatedCount'];
+    if (rawCount is int) return rawCount;
+    return int.tryParse(rawCount?.toString() ?? '0') ?? 0;
+  }
+
   Future<Map<String, dynamic>> sendInvitationsForEvent(
     Event event, {
     required List<GuestModel> guests,
@@ -116,7 +883,7 @@ class CloudFunctionsService extends GetxService {
               'guestEmail': g.email.trim(),
               'guestId': g.guestId,
               'guestName': g.name,
-              if (g.batchId != null && g.batchId!.trim().isNotEmpty) 
+              if (g.batchId != null && g.batchId!.trim().isNotEmpty)
                 'batchId': g.batchId,
             })
         .toList();
@@ -234,13 +1001,14 @@ class CloudFunctionsService extends GetxService {
     } on FirebaseFunctionsException catch (e) {
       print('Firebase Functions Error: ${e.code} - ${e.message}');
       print('Details: ${e.details}');
-      
+
       // Provide more helpful error messages
       switch (e.code) {
         case 'unauthenticated':
           throw Exception('Please sign in to view analytics');
         case 'permission-denied':
-          throw Exception('You don\'t have permission to view this event\'s analytics. Make sure you belong to the same organization as the event.');
+          throw Exception(
+              'You don\'t have permission to view this event\'s analytics. Make sure you belong to the same organization as the event.');
         case 'not-found':
           throw Exception('Event not found');
         case 'invalid-argument':
@@ -248,9 +1016,11 @@ class CloudFunctionsService extends GetxService {
         case 'deadline-exceeded':
           throw Exception('Request timed out. Please try again.');
         case 'unavailable':
-          throw Exception('Service temporarily unavailable. Please try again later.');
+          throw Exception(
+              'Service temporarily unavailable. Please try again later.');
         default:
-          throw Exception('Failed to load analytics: ${e.message ?? e.code}. If this persists, please contact support.');
+          throw Exception(
+              'Failed to load analytics: ${e.message ?? e.code}. If this persists, please contact support.');
       }
     } catch (e) {
       print('Error getting event analytics: $e');
@@ -283,7 +1053,7 @@ class CloudFunctionsService extends GetxService {
     } on FirebaseFunctionsException catch (e) {
       print('Firebase Functions Error: ${e.code} - ${e.message}');
       print('Details: ${e.details}');
-      
+
       switch (e.code) {
         case 'unauthenticated':
           throw Exception('Please sign in to assign credits');
@@ -292,7 +1062,8 @@ class CloudFunctionsService extends GetxService {
         case 'not-found':
           throw Exception('Organisation not found');
         case 'invalid-argument':
-          throw Exception(e.message ?? 'Invalid input: Please check the organisation ID and number of events');
+          throw Exception(e.message ??
+              'Invalid input: Please check the organisation ID and number of events');
         default:
           throw Exception('Failed to assign credits: ${e.message ?? e.code}');
       }
@@ -322,7 +1093,7 @@ class CloudFunctionsService extends GetxService {
     } on FirebaseFunctionsException catch (e) {
       print('Firebase Functions Error: ${e.code} - ${e.message}');
       print('Details: ${e.details}');
-      
+
       switch (e.code) {
         case 'unauthenticated':
           throw Exception('Please sign in to view payments');
@@ -339,6 +1110,99 @@ class CloudFunctionsService extends GetxService {
     }
   }
 
+  Future<Map<String, dynamic>> uploadStorageObject({
+    required String path,
+    required Uint8List bytes,
+    String? contentType,
+  }) async {
+    final cleanedPath = path.trim();
+    if (cleanedPath.isEmpty) {
+      throw Exception('Storage path is required');
+    }
+    if (bytes.isEmpty) {
+      throw Exception('Upload bytes are empty');
+    }
+
+    final response = await _callMapFunction(
+      'uploadStorageObjectBySalesAndAdmin',
+      {
+        'path': cleanedPath,
+        'bytesBase64': base64Encode(bytes),
+        if (contentType != null && contentType.trim().isNotEmpty)
+          'contentType': contentType.trim(),
+      },
+      timeout: const Duration(seconds: 120),
+    );
+
+    return response;
+  }
+
+  Future<String?> getStorageDownloadUrl(String? path) async {
+    if (path == null || path.trim().isEmpty) return null;
+
+    try {
+      final response = await _callMapFunction(
+        'getStorageDownloadUrlBySalesAndAdmin',
+        {'path': path.trim()},
+        timeout: const Duration(seconds: 30),
+      );
+
+      final rawUrl = response['downloadUrl'];
+      if (rawUrl == null) return null;
+      return rawUrl.toString();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'not-found') return null;
+      rethrow;
+    }
+  }
+
+  Future<Map<String, String?>> getStorageDownloadUrls(
+      List<String> paths) async {
+    final cleaned = paths
+        .map((path) => path.trim())
+        .where((path) => path.isNotEmpty)
+        .toSet()
+        .toList();
+
+    if (cleaned.isEmpty) return const {};
+
+    final response = await _callMapFunction(
+      'getStorageDownloadUrlsBySalesAndAdmin',
+      {'paths': cleaned},
+      timeout: const Duration(seconds: 60),
+    );
+
+    final rawUrls = response['urls'];
+    if (rawUrls is! Map) return const {};
+
+    final result = <String, String?>{};
+    rawUrls.forEach((key, value) {
+      result[key.toString()] = value?.toString();
+    });
+    return result;
+  }
+
+  Future<bool> deleteStorageObject(String path) async {
+    if (path.trim().isEmpty) return false;
+
+    try {
+      final response = await _callMapFunction(
+        'deleteStorageObjectBySalesAndAdmin',
+        {'path': path.trim()},
+        timeout: const Duration(seconds: 30),
+      );
+
+      return response['ok'] == true;
+    } on FirebaseFunctionsException catch (e) {
+      print(
+          'Firebase Functions Error deleting storage object: ${e.code} - ${e.message}');
+      return false;
+    } catch (e) {
+      print('Error deleting storage object: $e');
+      return false;
+    }
+  }
+
   /// Blocks an organization (and all its host/admin users)
   /// Only super admins can call this
   Future<Map<String, dynamic>> blockOrganisation(String organisationId) async {
@@ -351,7 +1215,8 @@ class CloudFunctionsService extends GetxService {
 
   /// Unblocks an organization (and all its host/admin users)
   /// Only super admins can call this
-  Future<Map<String, dynamic>> unblockOrganisation(String organisationId) async {
+  Future<Map<String, dynamic>> unblockOrganisation(
+      String organisationId) async {
     return await _toggleBlockStatus(
       targetType: 'organization',
       targetId: organisationId,
@@ -413,7 +1278,8 @@ class CloudFunctionsService extends GetxService {
         case 'invalid-argument':
           throw Exception('Invalid request parameters');
         default:
-          throw Exception('Failed to $action $targetType: ${e.message ?? e.code}');
+          throw Exception(
+              'Failed to $action $targetType: ${e.message ?? e.code}');
       }
     } catch (e) {
       print('Error toggling block status: $e');

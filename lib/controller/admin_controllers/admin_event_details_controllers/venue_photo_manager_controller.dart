@@ -1,13 +1,14 @@
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/global_controllers/venues_controller.dart';
 import 'package:trax_admin_portal/models/venue.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/services/image_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
 import 'package:trax_admin_portal/utils/loader.dart';
 
 class VenuePhotoManagerController extends GetxController {
-  final FirestoreServices _firestoreServices = Get.find<FirestoreServices>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
   final VenuesController _venuesController = Get.find<VenuesController>();
   final ImageServices _imageServices = ImageServices();
   final StorageServices _storageServices = Get.find<StorageServices>();
@@ -19,7 +20,7 @@ class VenuePhotoManagerController extends GetxController {
       showLoadingIndicator(status: 'Removing photo...');
 
       // Get current venue from Firestore
-      Venue venue = await _firestoreServices.getVenueById(venueId);
+      Venue venue = await _cloudFunctionsService.getVenueById(venueId);
 
       // Remove the photo path from the list
       final updatedPhotoPaths = List<String>.from(venue.photoPaths ?? []);
@@ -29,7 +30,7 @@ class VenuePhotoManagerController extends GetxController {
       final updatedVenue = venue.copyWith(photoPaths: updatedPhotoPaths);
 
       // Update in Firestore first
-      await _firestoreServices.updateVenue(updatedVenue);
+      await _cloudFunctionsService.updateVenue(updatedVenue);
 
       // Then update the global controller's local state (this also loads photoUrls)
       final venueWithUrls = await _venuesController.updateVenue(updatedVenue);
@@ -59,7 +60,7 @@ class VenuePhotoManagerController extends GetxController {
       showLoadingIndicator(status: 'Uploading ${images.length} photo(s)...');
 
       // 2. Get current venue from Firestore
-      final venue = await _firestoreServices.getVenueById(venueId);
+      final venue = await _cloudFunctionsService.getVenueById(venueId);
 
       // 3. Get current photo paths
       final updatedPhotoPaths = List<String>.from(venue.photoPaths ?? []);
@@ -85,7 +86,7 @@ class VenuePhotoManagerController extends GetxController {
       final updatedVenue = venue.copyWith(photoPaths: updatedPhotoPaths);
 
       // 6. Update in Firestore first
-      await _firestoreServices.updateVenue(updatedVenue);
+      await _cloudFunctionsService.updateVenue(updatedVenue);
 
       // 7. Update the global controller's local state (this loads photoUrls)
       final venueWithUrls = await _venuesController.updateVenue(updatedVenue);

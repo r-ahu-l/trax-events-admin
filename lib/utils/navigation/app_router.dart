@@ -60,7 +60,8 @@ GoRouter buildRouter() {
                 print('Router: Redirecting sales person to dashboard');
                 pushAndRemoveAllRoute(AppRoute.salesPersonDashboard, context);
               } else {
-                print('Router: User has no admin/sales role, staying on welcome');
+                print(
+                    'Router: User has no admin/sales role, staying on welcome');
                 // User authenticated but no admin/sales role
                 // Stay on welcome page
               }
@@ -159,7 +160,7 @@ GoRouter buildRouter() {
                 Get.put(SalesPeopleGlobalController(), permanent: true);
                 print('✅ Initialized SalesPeopleGlobalController');
               }
-              
+
               if (!Get.isRegistered<SuperAdminsGlobalController>()) {
                 Get.put(SuperAdminsGlobalController(), permanent: true);
                 print('✅ Initialized SuperAdminsGlobalController');
@@ -200,7 +201,8 @@ GoRouter buildRouter() {
                     .whereType<String>()
                     .toList();
                 Get.put(PaymentsController(organisationIds), permanent: true);
-                print('✅ Initialized PaymentsController with ${organisationIds.length} organisations');
+                print(
+                    '✅ Initialized PaymentsController with ${organisationIds.length} organisations');
               }
 
               // Get the appropriate header for the current route
@@ -287,7 +289,8 @@ GoRouter buildRouter() {
             print('Sales Person: User is not a sales person');
             // Only super admin and sales person are supported
             if (authController.isSuperAdmin) {
-              print('Sales Person: Redirecting super admin to super admin area');
+              print(
+                  'Sales Person: Redirecting super admin to super admin area');
               return AppRoute.superAdminEvents.path;
             } else {
               // User has no valid access - shouldn't be here
@@ -311,9 +314,12 @@ GoRouter buildRouter() {
                   body: Center(child: CircularProgressIndicator()),
                 );
               }
+
+              // Initialize global controllers for Sales Person section
               if (!Get.isRegistered<SalesPeopleGlobalController>()) {
                 Get.put(SalesPeopleGlobalController(), permanent: true);
-                print('✅ Initialized SalesPeopleGlobalController');
+                print(
+                    '✅ Initialized SalesPeopleGlobalController for sales person');
               }
 
               // Initialize controllers needed for sales person
@@ -343,13 +349,14 @@ GoRouter buildRouter() {
               if (!Get.isRegistered<EventsController>()) {
                 Get.put(EventsController());
               }
-               if (!Get.isRegistered<PaymentsController>()) {
+              if (!Get.isRegistered<PaymentsController>()) {
                 final organisationIds = authController.organisations
                     .map((org) => org.organisationId)
                     .whereType<String>()
                     .toList();
                 Get.put(PaymentsController(organisationIds), permanent: true);
-                print('✅ Initialized PaymentsController with ${organisationIds.length} organisations');
+                print(
+                    '✅ Initialized PaymentsController with ${organisationIds.length} organisations');
               }
 
               // Get the appropriate header for the current route

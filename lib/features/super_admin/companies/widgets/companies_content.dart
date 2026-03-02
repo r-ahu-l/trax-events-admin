@@ -7,7 +7,7 @@ import 'package:trax_admin_portal/features/super_admin/companies/widgets/company
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/company_table_row.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/screen_size.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/theme/app_colors.dart';
 import 'package:trax_admin_portal/theme/styled_app_text.dart';
 import 'package:trax_admin_portal/utils/enums/sizes.dart';
@@ -17,14 +17,14 @@ class CompaniesContent extends StatelessWidget {
   final CompaniesController controller;
   final bool isPhone;
   final AuthController authController;
-  final FirestoreServices firestoreServices;
+  final CloudFunctionsService cloudFunctionsService;
 
   const CompaniesContent({
     super.key,
     required this.controller,
     required this.isPhone,
     required this.authController,
-    required this.firestoreServices,
+    required this.cloudFunctionsService,
   });
 
   @override
@@ -45,7 +45,7 @@ class CompaniesContent extends StatelessWidget {
           return CompanyCard(
             company: company,
             authController: authController,
-            firestoreServices: firestoreServices,
+            cloudFunctionsService: cloudFunctionsService,
             paymentsController: paymentsController,
           );
         },
@@ -84,7 +84,7 @@ class CompaniesContent extends StatelessWidget {
                     company: company,
                     index: index,
                     authController: authController,
-                    firestoreServices: firestoreServices,
+                    cloudFunctionsService: cloudFunctionsService,
                     paymentsController: paymentsController,
                   );
                 },
@@ -152,7 +152,9 @@ class CompaniesContent extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(width: 120), // Space for actions (increased for block/unblock buttons)
+          const SizedBox(
+              width:
+                  120), // Space for actions (increased for block/unblock buttons)
         ],
       ),
     );

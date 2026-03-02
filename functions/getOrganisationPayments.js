@@ -25,7 +25,22 @@ export const getOrganisationPayments = onCall(async (request) => {
 
   // Check if user has permission to view payments
   // User must be either a super admin or belong to one of the organisations
-  const userSnap = await db.collection("users").doc(request.auth.uid).get();
+  
+  // First try to find user by UID
+  let userSnap = await db.collection("users").doc(request.auth.uid).get();
+  
+  // If not found by UID, try to find by email (for legacy documents)
+  if (!userSnap.exists && request.auth.token?.email) {
+    const emailQuery = await db.collection("users")
+      .where("email", "==", request.auth.token.email)
+      .limit(1)
+      .get();
+    
+    if (!emailQuery.empty) {
+      userSnap = emailQuery.docs[0];
+    }
+  }
+  
   const user = userSnap.exists ? (userSnap.data() || {}) : {};
   const userRole = (user.role || "").toString().trim();
   const userOrgId = (user.organisationId || "").toString().trim();

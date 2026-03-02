@@ -1,10 +1,11 @@
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/models/event.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 
 class EventsController extends GetxController {
-  final FirestoreServices _firestoreServices = Get.find<FirestoreServices>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
   final AuthController _authController = Get.find<AuthController>();
 
   // Observable list of events
@@ -21,15 +22,21 @@ class EventsController extends GetxController {
   Future<void> loadEvents() async {
     try {
       isLoading.value = true;
-      final organisationId = _authController.organisationId.value!;
+      final organisationId = _authController.organisationId.value;
+      if (organisationId == null || organisationId.isEmpty) {
+        events.clear();
+        print('No organisation selected, skipping events loading');
+        return;
+      }
       print('Organisation ID in EventsController: $organisationId');
-      final allEvents = await _firestoreServices.getAllEvents(organisationId);
+      final allEvents =
+          await _cloudFunctionsService.getAllEvents(organisationId);
       events.assignAll(allEvents);
-      isLoading.value = false;
     } catch (e) {
-      isLoading.value = false;
       print('Error loading events: $e');
       // Handle error as needed
+    } finally {
+      isLoading.value = false;
     }
   }
 
@@ -54,7 +61,7 @@ class EventsController extends GetxController {
     Event? event = getEventById(eventId);
     if (event != null) return event;
     try {
-      event = await _firestoreServices.getEventById(eventId);
+      event = await _cloudFunctionsService.getEventById(eventId);
       return event;
     } catch (e) {
       print('Error fetching event: $e');

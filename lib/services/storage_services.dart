@@ -1,22 +1,60 @@
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:image_picker/image_picker.dart';
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:trax_admin_portal/models/event.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 
 class StorageServices {
+  CloudFunctionsService get _cloudFunctionsService =>
+      Get.find<CloudFunctionsService>();
+
+  String _contentTypeFromExtension(String? extension) {
+    switch ((extension ?? '').toLowerCase()) {
+      case 'pdf':
+        return 'application/pdf';
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      default:
+        return 'application/octet-stream';
+    }
+  }
+
+  Future<Uint8List> _readPlatformFileBytes(PlatformFile file) async {
+    if (file.bytes != null && file.bytes!.isNotEmpty) {
+      return file.bytes!;
+    }
+
+    if (file.path != null && file.path!.isNotEmpty) {
+      return XFile(file.path!).readAsBytes();
+    }
+
+    throw Exception('File has no bytes or path. Cannot upload.');
+  }
+
   Future<String> uploadImage(XFile imageFile) async {
     try {
-      final storageRef = FirebaseStorage.instance
-          .ref()
-          .child('uploads/${DateTime.now().millisecondsSinceEpoch}.jpg');
-
       final bytes = await imageFile.readAsBytes();
-      final uploadTask = await storageRef.putData(bytes);
+      if (bytes.isEmpty) {
+        throw Exception('Selected image is empty');
+      }
 
-      // final downloadUrl = await storageRef.getDownloadURL();//
+      final storagePath =
+          'uploads/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await _cloudFunctionsService.uploadStorageObject(
+        path: storagePath,
+        bytes: bytes,
+        contentType: 'image/jpeg',
+      );
+
       print('Upload successful!');
-      return uploadTask.ref.fullPath;
+      return storagePath;
     } catch (e) {
       print('Upload failed: $e');
       rethrow;
@@ -25,12 +63,13 @@ class StorageServices {
 
   Future<Event> loadImage(Event event) async {
     try {
-      String? path = event.coverImageUrl;
+      final path = event.coverImageUrl;
       if (path == null || path.isEmpty) {
         return event;
       }
-      final ref = FirebaseStorage.instance.ref().child(path);
-      event.coverImageDownloadUrl = await ref.getDownloadURL();
+
+      event.coverImageDownloadUrl =
+          await _cloudFunctionsService.getStorageDownloadUrl(path);
       print('image loaded for event ${event.eventId}');
       print(' url: ${event.coverImageDownloadUrl}');
     } catch (e) {
@@ -43,63 +82,42 @@ class StorageServices {
     if (path == null || path.isEmpty) return null;
 
     try {
-      final ref = FirebaseStorage.instance.ref().child(path);
-      return await ref.getDownloadURL();
+      return await _cloudFunctionsService.getStorageDownloadUrl(path);
     } catch (e) {
       print('Image loading failed: $e');
-      return null; // or throw
+      return null;
     }
   }
 
-  /// Uploads an invitation letter file (PDF or image) to Firebase Storage
-  /// 
+  /// Uploads an invitation letter file (PDF or image).
+  ///
   /// Parameters:
   /// - [file]: The PlatformFile from file picker
   /// - [eventId]: The event ID to organize files
-  /// 
-  /// Returns a Map with 'path' and 'downloadUrl'
-  /// Throws exception on upload failure
+  ///
+  /// Returns a map with `path` and `downloadUrl`.
   Future<Map<String, String>> uploadInvitationLetter(
     PlatformFile file,
     String eventId,
   ) async {
     try {
-      if (file.bytes == null) {
-        throw Exception('File bytes are null. Cannot upload.');
-      }
+      final bytes = await _readPlatformFileBytes(file);
+      final contentType = _contentTypeFromExtension(file.extension);
 
-      // Determine content type based on file extension
-      String contentType;
-      final extension = file.extension?.toLowerCase();
-      switch (extension) {
-        case 'pdf':
-          contentType = 'application/pdf';
-          break;
-        case 'jpg':
-        case 'jpeg':
-          contentType = 'image/jpeg';
-          break;
-        case 'png':
-          contentType = 'image/png';
-          break;
-        default:
-          contentType = 'application/octet-stream';
-      }
-
-      // Create storage path: invitation_letters/eventId/timestamp_filename
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final storagePath = 'invitation_letters/$eventId/${timestamp}_${file.name}';
+      final storagePath =
+          'invitation_letters/$eventId/${timestamp}_${file.name}';
 
-      final storageRef = FirebaseStorage.instance.ref().child(storagePath);
-
-      // Upload file with metadata
-      await storageRef.putData(
-        file.bytes!,
-        SettableMetadata(contentType: contentType),
+      final upload = await _cloudFunctionsService.uploadStorageObject(
+        path: storagePath,
+        bytes: bytes,
+        contentType: contentType,
       );
 
-      // Get download URL
-      final downloadUrl = await storageRef.getDownloadURL();
+      final downloadUrl = upload['downloadUrl']?.toString();
+      if (downloadUrl == null || downloadUrl.isEmpty) {
+        throw Exception('Cloud function did not return download URL');
+      }
 
       print('Invitation letter uploaded successfully');
       print('Path: $storagePath');
@@ -115,12 +133,7 @@ class StorageServices {
     }
   }
 
-  /// Deletes an invitation letter file from Firebase Storage
-  /// 
-  /// Parameters:
-  /// - [path]: The storage path of the file to delete
-  /// 
-  /// Returns true if deletion was successful
+  /// Deletes an invitation letter file.
   Future<bool> deleteInvitationLetter(String path) async {
     try {
       if (path.isEmpty) {
@@ -128,79 +141,50 @@ class StorageServices {
         return false;
       }
 
-      final storageRef = FirebaseStorage.instance.ref().child(path);
-      await storageRef.delete();
-
-      print('Invitation letter deleted successfully: $path');
-      return true;
+      final deleted = await _cloudFunctionsService.deleteStorageObject(path);
+      if (deleted) {
+        print('Invitation letter deleted successfully: $path');
+      } else {
+        print('Failed to delete invitation letter: $path');
+      }
+      return deleted;
     } catch (e) {
       print('Failed to delete invitation letter: $e');
       return false;
     }
   }
 
-  /// Uploads a message attachment (image or PDF) to Firebase Storage
-  /// 
+  /// Uploads a message attachment (image or PDF).
+  ///
   /// Parameters:
   /// - [file]: The PlatformFile from file picker
   /// - [eventId]: The event ID to organize files
   /// - [messageId]: The message ID to organize files
-  /// 
-  /// Returns a Map with 'path' and 'downloadUrl'
-  /// Throws exception on upload failure
+  ///
+  /// Returns a map with `path` and `downloadUrl`.
   Future<Map<String, String>> uploadMessageAttachment(
     PlatformFile file,
     String eventId,
     String messageId,
   ) async {
     try {
-      if (file.bytes == null && file.path == null) {
-        throw Exception('File has no bytes or path. Cannot upload.');
-      }
+      final bytes = await _readPlatformFileBytes(file);
+      final contentType = _contentTypeFromExtension(file.extension);
 
-      // Determine content type based on file extension
-      String contentType;
-      final extension = file.extension?.toLowerCase();
-      switch (extension) {
-        case 'pdf':
-          contentType = 'application/pdf';
-          break;
-        case 'jpg':
-        case 'jpeg':
-          contentType = 'image/jpeg';
-          break;
-        case 'png':
-          contentType = 'image/png';
-          break;
-        default:
-          contentType = 'application/octet-stream';
-      }
-
-      // Create storage path: message_attachments/eventId/messageId/timestamp_filename
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final storagePath = 
+      final storagePath =
           'message_attachments/$eventId/$messageId/${timestamp}_${file.name}';
 
-      final storageRef = FirebaseStorage.instance.ref().child(storagePath);
+      final upload = await _cloudFunctionsService.uploadStorageObject(
+        path: storagePath,
+        bytes: bytes,
+        contentType: contentType,
+      );
 
-      // Upload file with metadata
-      if (file.bytes != null) {
-        // Web platform or when bytes are available
-        await storageRef.putData(
-          file.bytes!,
-          SettableMetadata(contentType: contentType),
-        );
-      } else if (file.path != null) {
-        // Mobile/Desktop platform with file path
-        final fileData = await XFile(file.path!).readAsBytes();
-        await storageRef.putData(
-          fileData,
-          SettableMetadata(contentType: contentType),
-        );
+      final downloadUrl = upload['downloadUrl']?.toString();
+      if (downloadUrl == null || downloadUrl.isEmpty) {
+        throw Exception('Cloud function did not return download URL');
       }
-
-      // Get download URL
-      final downloadUrl = await storageRef.getDownloadURL();
 
       print('Message attachment uploaded successfully');
       print('Path: $storagePath');
@@ -216,12 +200,7 @@ class StorageServices {
     }
   }
 
-  /// Loads the download URL for a message attachment
-  /// 
-  /// Parameters:
-  /// - [path]: The storage path of the file
-  /// 
-  /// Returns the download URL or null if loading failed
+  /// Loads the download URL for a message attachment.
   Future<String?> loadMessageAttachmentURL(String? path) async {
     if (path == null || path.isEmpty) {
       print('No path provided for loading attachment');
@@ -229,8 +208,8 @@ class StorageServices {
     }
 
     try {
-      final ref = FirebaseStorage.instance.ref().child(path);
-      final downloadUrl = await ref.getDownloadURL();
+      final downloadUrl =
+          await _cloudFunctionsService.getStorageDownloadUrl(path);
       print('Message attachment URL loaded: $downloadUrl');
       return downloadUrl;
     } catch (e) {
@@ -239,12 +218,7 @@ class StorageServices {
     }
   }
 
-  /// Deletes a message attachment file from Firebase Storage
-  /// 
-  /// Parameters:
-  /// - [path]: The storage path of the file to delete
-  /// 
-  /// Returns true if deletion was successful
+  /// Deletes a message attachment file.
   Future<bool> deleteMessageAttachment(String path) async {
     try {
       if (path.isEmpty) {
@@ -252,26 +226,20 @@ class StorageServices {
         return false;
       }
 
-      final storageRef = FirebaseStorage.instance.ref().child(path);
-      await storageRef.delete();
-
-      print('Message attachment deleted successfully: $path');
-      return true;
+      final deleted = await _cloudFunctionsService.deleteStorageObject(path);
+      if (deleted) {
+        print('Message attachment deleted successfully: $path');
+      } else {
+        print('Failed to delete message attachment: $path');
+      }
+      return deleted;
     } catch (e) {
       print('Failed to delete message attachment: $e');
       return false;
     }
   }
 
-  /// Uploads multiple message attachments at once
-  /// 
-  /// Parameters:
-  /// - [files]: List of PlatformFiles to upload
-  /// - [eventId]: The event ID to organize files
-  /// - [messageId]: The message ID to organize files
-  /// 
-  /// Returns a List of Maps with 'path' and 'downloadUrl' for each file
-  /// Throws exception if any upload fails
+  /// Uploads multiple message attachments at once.
   Future<List<Map<String, String>>> uploadMultipleAttachments(
     List<PlatformFile> files,
     String eventId,
@@ -289,7 +257,6 @@ class StorageServices {
       return results;
     } catch (e) {
       print('Failed to upload multiple attachments: $e');
-      // Clean up any files that were uploaded before the failure
       for (final result in results) {
         await deleteMessageAttachment(result['path']!);
       }

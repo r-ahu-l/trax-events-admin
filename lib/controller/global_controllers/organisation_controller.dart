@@ -1,10 +1,11 @@
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/models/organisation.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
 
 class OrganisationController extends GetxController {
-  final FirestoreServices _firestoreServices = Get.find<FirestoreServices>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
 
   final organisation = Rxn<Organisation>();
   final RxBool isInitialized = false.obs;
@@ -26,7 +27,7 @@ class OrganisationController extends GetxController {
     print('Loading organisation image for logo path: ');
     try {
       isLoading.value = true;
-      final org = await _firestoreServices.getOrganisation(organisationId);
+      final org = await _cloudFunctionsService.getOrganisation(organisationId);
       // Load photo download URL from Storage if a logo path exists.
       try {
         if (org.logo != null && org.logo!.isNotEmpty) {
@@ -76,7 +77,7 @@ class OrganisationController extends GetxController {
   Future<bool> updateOrganisation(Organisation org) async {
     try {
       // isLoading.value = true;
-      final updated = await _firestoreServices.updateOrganisation(org);
+      final updated = await _cloudFunctionsService.updateOrganisation(org);
       organisation.value = updated;
       // isLoading.value = false;
       return true;

@@ -38,17 +38,18 @@ class GuestListSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final AdminGuestListController controller =
         Get.find<AdminGuestListController>();
-    
+
     final isPhone = ScreenSize.isPhone(context);
     final isTablet = ScreenSize.isTablet(context);
-    
+
     final cardPadding = isPhone ? 16.0 : (isTablet ? 18.0 : 20.0);
     final borderRadius = isPhone ? 12.0 : (isTablet ? 14.0 : 16.0);
     final titleFontSize = isPhone ? 14.0 : 15.0;
     final hintFontSize = isPhone ? 11.0 : 12.0;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(cardPadding, cardPadding - 4, cardPadding, cardPadding),
+      padding: EdgeInsets.fromLTRB(
+          cardPadding, cardPadding - 4, cardPadding, cardPadding),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(borderRadius),
@@ -72,9 +73,9 @@ class GuestListSection extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          
+
           const SizedBox(height: 12),
-          
+
           // Toolbar with all buttons
           GuestListToolbar(
             controller: controller,
@@ -213,47 +214,59 @@ class GuestListSection extends StatelessWidget {
                               DataCell(
                                 Align(
                                   alignment: Alignment.centerLeft,
-                                  child: DropdownButton<int>(
-                                    value: guest.maxGuestInvite,
-                                    underline: const SizedBox(),
-                                    isDense: true,
-                                    focusColor: Colors.transparent,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      color: Colors.black,
-                                    ),
-                                    items: List.generate(
-                                      maxInviteByGuest + 1,
-                                      (index) => DropdownMenuItem(
-                                        value: index,
-                                        child: Text(
-                                          index == 0 ? 'None' : '$index',
-                                          style: const TextStyle(fontSize: 14),
+                                  child: Builder(
+                                    builder: (context) {
+                                      // Ensure dropdown includes current value
+                                      final currentValue = guest.maxGuestInvite;
+                                      final maxValue =
+                                          currentValue > maxInviteByGuest
+                                              ? currentValue
+                                              : maxInviteByGuest;
+                                      return DropdownButton<int>(
+                                        value: currentValue,
+                                        underline: const SizedBox(),
+                                        isDense: true,
+                                        focusColor: Colors.transparent,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          color: Colors.black,
                                         ),
-                                      ),
-                                    ),
-                                    onChanged: (newValue) async {
-                                      if (newValue != null &&
-                                          guest.guestId != null) {
-                                        // Update the guest with new maxGuestInvite
-                                        final updatedGuest = guest.copyWith(
-                                          maxGuestInvite: newValue,
-                                        );
-                                        final success = await controller
-                                            .updateGuestDirectly(updatedGuest);
+                                        items: List.generate(
+                                          maxValue + 1,
+                                          (index) => DropdownMenuItem(
+                                            value: index,
+                                            child: Text(
+                                              index == 0 ? 'None' : '$index',
+                                              style:
+                                                  const TextStyle(fontSize: 14),
+                                            ),
+                                          ),
+                                        ),
+                                        onChanged: (newValue) async {
+                                          if (newValue != null &&
+                                              guest.guestId != null) {
+                                            // Update the guest with new maxGuestInvite
+                                            final updatedGuest = guest.copyWith(
+                                              maxGuestInvite: newValue,
+                                            );
+                                            final success = await controller
+                                                .updateGuestDirectly(
+                                                    updatedGuest);
 
-                                        if (success) {
-                                          final snackbarController = Get.find<
-                                              SnackbarMessageController>();
-                                          snackbarController.showSuccessMessage(
-                                              'Max invite updated to ${newValue == 0 ? 'None' : newValue}');
-                                        } else {
-                                          final snackbarController = Get.find<
-                                              SnackbarMessageController>();
-                                          snackbarController.showErrorMessage(
-                                              'Failed to update max invite');
-                                        }
-                                      }
+                                            if (success) {
+                                              final snackbarController = Get.find<
+                                                  SnackbarMessageController>();
+                                              snackbarController.showSuccessMessage(
+                                                  'Max invite updated to ${newValue == 0 ? 'None' : newValue}');
+                                            } else {
+                                              final snackbarController = Get.find<
+                                                  SnackbarMessageController>();
+                                              snackbarController.showErrorMessage(
+                                                  'Failed to update max invite');
+                                            }
+                                          }
+                                        },
+                                      );
                                     },
                                   ),
                                 ),

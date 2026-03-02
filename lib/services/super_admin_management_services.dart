@@ -1,8 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:get/get.dart';
 import 'package:trax_admin_portal/models/super_admin_model.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 
-/// Service class for managing super admins in Firestore.
+/// Service class for managing super admins via Cloud Functions.
 ///
 /// This service handles all CRUD operations for super admins, including:
 /// - Creating new super admins (via cloud function)
@@ -11,14 +12,9 @@ import 'package:trax_admin_portal/models/super_admin_model.dart';
 /// - Soft deleting super admins (marking as disabled via cloud function)
 /// - Deleting super admins (soft delete via cloud function)
 class SuperAdminManagementServices {
-  final _db = FirebaseFirestore.instance;
-
-  /// Reference to users collection in Firestore (where super admins are stored)
-  late final CollectionReference<Map<String, dynamic>> usersRef;
-
-  SuperAdminManagementServices() {
-    usersRef = _db.collection('users');
-  }
+  final FirebaseFunctions _functions = FirebaseFunctions.instance;
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
 
   /// Creates a new super admin via cloud function.
   ///
@@ -36,8 +32,7 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<SuperAdminModel> createSuperAdmin(SuperAdminModel superAdmin) async {
     try {
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('manageSuperAdmin');
+      final callable = _functions.httpsCallable('manageSuperAdmin');
       final result = await callable.call({
         'action': 'create',
         'email': superAdmin.email,
@@ -64,42 +59,29 @@ class SuperAdminManagementServices {
     }
   }
 
-  /// Fetches all super admins from Firestore.
+  /// Fetches all super admins via cloud function.
   ///
   /// By default, excludes disabled and deleted super admins unless flags are set.
-  /// Reads directly from Firestore users collection where role='super_admin'.
   ///
   /// Parameters:
   /// - [includeDisabled]: Whether to include disabled super admins (default: false)
   /// - [includeDeleted]: Whether to include deleted super admins (default: false)
   ///
   /// Returns a list of all SuperAdminModel objects.
-  /// Throws [FirebaseException] if the fetch operation fails.
+  /// Throws [FirebaseFunctionsException] if the fetch operation fails.
   Future<List<SuperAdminModel>> getAllSuperAdmins({
     bool includeDisabled = false,
     bool includeDeleted = false,
   }) async {
     try {
-      // Query only by role to avoid composite index requirement
-      // Then filter in memory for isDisabled and isDeleted
-      Query<Map<String, dynamic>> query =
-          usersRef.where('role', isEqualTo: 'super_admin');
-
-      final snapshot = await query.get();
-
-      // Filter in memory instead of in query
-      final superAdmins = snapshot.docs
-          .map((doc) => SuperAdminModel.fromFirestore(doc.data(), doc.id))
-          .where((admin) {
-        if (!includeDisabled && admin.isDisabled) return false;
-        if (!includeDeleted && admin.isDeleted) return false;
-        return true;
-      }).toList();
-
-      print('Fetched ${superAdmins.length} super admins from Firestore');
+      final superAdmins = await _cloudFunctionsService.getAllSuperAdmins(
+        includeDisabled: includeDisabled,
+        includeDeleted: includeDeleted,
+      );
+      print('Fetched ${superAdmins.length} super admins from cloud function');
       return superAdmins;
-    } on FirebaseException catch (e) {
-      print('Firestore error fetching super admins: ${e.message}');
+    } on FirebaseFunctionsException catch (e) {
+      print('Cloud function error fetching super admins: ${e.message}');
       rethrow;
     } catch (e) {
       print('Unknown error fetching super admins: $e');
@@ -107,33 +89,18 @@ class SuperAdminManagementServices {
     }
   }
 
-  /// Fetches a single super admin by ID.
-  ///
-  /// Reads directly from Firestore users collection.
+  /// Fetches a single super admin by ID via cloud function.
   ///
   /// Parameters:
   /// - [superAdminId]: The document ID of the super admin to fetch
   ///
   /// Returns the SuperAdminModel if found, null otherwise.
-  /// Throws [FirebaseException] if the fetch operation fails.
+  /// Throws [FirebaseFunctionsException] if the fetch operation fails.
   Future<SuperAdminModel?> getSuperAdminById(String superAdminId) async {
     try {
-      final doc = await usersRef.doc(superAdminId).get();
-
-      if (!doc.exists) {
-        print('Super admin not found: $superAdminId');
-        return null;
-      }
-
-      final data = doc.data();
-      if (data == null || data['role'] != 'super_admin') {
-        print('Document exists but is not a super admin: $superAdminId');
-        return null;
-      }
-
-      return SuperAdminModel.fromFirestore(data, doc.id);
-    } on FirebaseException catch (e) {
-      print('Firestore error fetching super admin: ${e.message}');
+      return await _cloudFunctionsService.getSuperAdminById(superAdminId);
+    } on FirebaseFunctionsException catch (e) {
+      print('Cloud function error fetching super admin: ${e.message}');
       rethrow;
     } catch (e) {
       print('Unknown error fetching super admin: $e');
@@ -153,8 +120,7 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<SuperAdminModel> updateSuperAdmin(SuperAdminModel superAdmin) async {
     try {
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('manageSuperAdmin');
+      final callable = _functions.httpsCallable('manageSuperAdmin');
       final result = await callable.call({
         'action': 'edit',
         'email': superAdmin.email,
@@ -186,8 +152,7 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<void> setDisabledStatus(String email, bool isDisabled) async {
     try {
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('manageSuperAdmin');
+      final callable = _functions.httpsCallable('manageSuperAdmin');
       final result = await callable.call({
         'action': 'disable',
         'email': email,
@@ -219,8 +184,7 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<void> setDeletedStatus(String email, bool isDeleted) async {
     try {
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('manageSuperAdmin');
+      final callable = _functions.httpsCallable('manageSuperAdmin');
       final result = await callable.call({
         'action': 'delete',
         'email': email,
@@ -240,7 +204,7 @@ class SuperAdminManagementServices {
     }
   }
 
-  /// Streams all super admins from Firestore in real-time.
+  /// Streams all super admins by periodically refreshing cloud-function data.
   ///
   /// This provides a real-time stream of super admin updates.
   ///
@@ -248,29 +212,17 @@ class SuperAdminManagementServices {
   /// - [includeDisabled]: Whether to include disabled super admins (default: false)
   /// - [includeDeleted]: Whether to include deleted super admins (default: false)
   ///
-  /// Returns a Stream of List<SuperAdminModel>.
+  /// Returns a `Stream<List<SuperAdminModel>>`.
   Stream<List<SuperAdminModel>> streamSuperAdmins({
     bool includeDisabled = false,
     bool includeDeleted = false,
-  }) {
-    try {
-      // Query only by role to avoid composite index requirement
-      // Then filter in memory for isDisabled and isDeleted
-      Query<Map<String, dynamic>> query =
-          usersRef.where('role', isEqualTo: 'super_admin');
-
-      return query.snapshots().map((snapshot) {
-        return snapshot.docs
-            .map((doc) => SuperAdminModel.fromFirestore(doc.data(), doc.id))
-            .where((admin) {
-          if (!includeDisabled && admin.isDisabled) return false;
-          if (!includeDeleted && admin.isDeleted) return false;
-          return true;
-        }).toList();
-      });
-    } catch (e) {
-      print('Error streaming super admins: $e');
-      rethrow;
+  }) async* {
+    while (true) {
+      yield await getAllSuperAdmins(
+        includeDisabled: includeDisabled,
+        includeDeleted: includeDeleted,
+      );
+      await Future.delayed(const Duration(seconds: 20));
     }
   }
 
@@ -285,8 +237,7 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<void> resendPasswordSetupEmail(SuperAdminModel superAdmin) async {
     try {
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('manageSuperAdmin');
+      final callable = _functions.httpsCallable('manageSuperAdmin');
       await callable.call({
         'action': 'create',
         'email': superAdmin.email,
@@ -314,8 +265,7 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<void> resetPassword(String email) async {
     try {
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('manageSuperAdmin');
+      final callable = _functions.httpsCallable('manageSuperAdmin');
       await callable.call({
         'action': 'reset_password',
         'email': email,

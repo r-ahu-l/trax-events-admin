@@ -7,7 +7,7 @@ import 'package:trax_admin_portal/features/super_admin/companies/controllers/com
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/theme/app_colors.dart';
 import 'package:trax_admin_portal/theme/styled_app_text.dart';
 import 'package:trax_admin_portal/utils/enums/sizes.dart';
@@ -20,7 +20,7 @@ class CompanyTableRow extends StatelessWidget {
   final CompanySummary company;
   final int index;
   final AuthController authController;
-  final FirestoreServices firestoreServices;
+  final CloudFunctionsService cloudFunctionsService;
   final PaymentsController paymentsController;
 
   const CompanyTableRow({
@@ -28,7 +28,7 @@ class CompanyTableRow extends StatelessWidget {
     required this.company,
     required this.index,
     required this.authController,
-    required this.firestoreServices,
+    required this.cloudFunctionsService,
     required this.paymentsController,
   });
 
@@ -315,7 +315,7 @@ class CompanyTableRow extends StatelessWidget {
   Future<void> _handleTap(BuildContext context) async {
     try {
       final org =
-          await firestoreServices.getOrganisation(company.organisationId);
+          await cloudFunctionsService.getOrganisation(company.organisationId);
       authController.setSelectedOrganisation(org);
       if (context.mounted) {
         // Redirect based on user role
@@ -333,7 +333,7 @@ class CompanyTableRow extends StatelessWidget {
   Future<void> _handleAction(BuildContext context) async {
     try {
       final org =
-          await firestoreServices.getOrganisation(company.organisationId);
+          await cloudFunctionsService.getOrganisation(company.organisationId);
       authController.setSelectedOrganisation(org);
       if (context.mounted) {
         // Redirect based on user role

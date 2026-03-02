@@ -14,10 +14,9 @@ import 'package:trax_admin_portal/models/menu_model.dart';
 import 'package:trax_admin_portal/models/organisation.dart';
 import 'package:trax_admin_portal/models/question_set.dart';
 import 'package:trax_admin_portal/models/venue.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
 import 'package:trax_admin_portal/view/admin/event_details/admin_event_details.dart';
-import 'dart:math' as math;
 
 class AdminEventDetailsController {
   final VenuesController _venuesController = Get.find<VenuesController>();
@@ -51,7 +50,8 @@ class AdminEventDetailsController {
   final isLoading = true.obs;
   final isMenusLoading = true.obs;
 
-  final FirestoreServices firestore = FirestoreServices();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
   final StorageServices _storageServices = StorageServices();
   final SnackbarMessageController _snackbarController =
       Get.find<SnackbarMessageController>();
@@ -59,8 +59,7 @@ class AdminEventDetailsController {
   String _eventDocId = '';
   String get eventDocId => _eventDocId;
 
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
-      _eventSubscription;
+  Timer? _eventRefreshTimer;
 
   AdminEventDetailsController() {
     // Try to get OrganisationController if it exists (for regular admins)
@@ -105,7 +104,7 @@ class AdminEventDetailsController {
   void setEventDocIdForTest(String id) => _eventDocId = id;
 
   void dispose() {
-    _eventSubscription?.cancel();
+    _eventRefreshTimer?.cancel();
   }
 
   // =============================================================
@@ -115,20 +114,15 @@ class AdminEventDetailsController {
   Future<void> loadEvent(String publicEventId) async {
     isLoading.value = true;
     try {
-      final snap = await firestore.eventsRef
-          .where('eventId', isEqualTo: publicEventId)
-          .limit(1)
-          .get();
-
-      if (snap.docs.isEmpty) {
+      final loadedEvent =
+          await _cloudFunctionsService.getEventById(publicEventId);
+      if (loadedEvent.eventId == null || loadedEvent.eventId!.trim().isEmpty) {
         event.value = null;
         return;
       }
 
-      final doc = snap.docs.first;
-      _eventDocId = doc.id;
-
-      event.value = Event.fromFirestore(doc);
+      _eventDocId = loadedEvent.eventId!.trim();
+      event.value = loadedEvent;
       // Load event image URL (with error handling to not lose event data)
       try {
         final e = await _loadEventImageUrl(event.value!);
@@ -162,45 +156,38 @@ class AdminEventDetailsController {
 
       selectedDemographicSetId.value =
           event.value?.selectedDemographicQuestionSetId;
-
-      _eventSubscription?.cancel();
-
-      // Track if this is the first snapshot (which fires immediately)
-      bool isFirstSnapshot = true;
-
-      _eventSubscription = firestore.eventsRef
-          .doc(_eventDocId)
-          .snapshots()
-          .listen((docSnap) async {
-        if (!docSnap.exists) return;
-
-        if (isFirstSnapshot) {
-          isFirstSnapshot = false;
-          debugPrint(
-              'Skipping initial snapshot - event already loaded with image');
-          return;
-        }
-
-        final next = Event.fromFirestore(docSnap);
-        event.value = next;
-
-        selectedDemographicSetId.value = next.selectedDemographicQuestionSetId;
-
-        final nextIds = List<String>.from(next.selectedMenuItemIds ?? const []);
-        final prevIds = selectedMenuItemIds.toList();
-
-        if (!_sameList(prevIds, nextIds)) {
-          selectedMenuItemIds.assignAll(nextIds);
-          selectedMenuItemIds.refresh();
-          await _refreshSelectedMenuItems(ids: nextIds);
-        }
-      }, onError: (e) {
-        debugPrint('Event subscription error: $e');
-      });
+      _startEventRefresh(publicEventId);
     } catch (e, st) {
       debugPrint('loadEvent error: $e\n$st');
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  void _startEventRefresh(String publicEventId) {
+    _eventRefreshTimer?.cancel();
+    _eventRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+      await _refreshEventFromServer(publicEventId);
+    });
+  }
+
+  Future<void> _refreshEventFromServer(String publicEventId) async {
+    try {
+      final next = await _cloudFunctionsService.getEventById(publicEventId);
+      event.value = next;
+
+      selectedDemographicSetId.value = next.selectedDemographicQuestionSetId;
+
+      final nextIds = List<String>.from(next.selectedMenuItemIds ?? const []);
+      final prevIds = selectedMenuItemIds.toList();
+
+      if (!_sameList(prevIds, nextIds)) {
+        selectedMenuItemIds.assignAll(nextIds);
+        selectedMenuItemIds.refresh();
+        await _refreshSelectedMenuItems(ids: nextIds);
+      }
+    } catch (e) {
+      debugPrint('Event refresh error: $e');
     }
   }
 
@@ -231,37 +218,24 @@ class AdminEventDetailsController {
       if (_authController.isSuperAdmin || _authController.isSalesPerson) {
         final eventOrgId = event.value?.organisationId;
         if (eventOrgId != null && eventOrgId.isNotEmpty) {
-          final snap = await FirebaseFirestore.instance
-              .collection('demographicQuestionSets')
-              .where('organisationId', isEqualTo: eventOrgId)
-              .where('isDisabled', isEqualTo: false)
-              .get();
-
-          for (final d in snap.docs) {
-            try {
-              final qs = QuestionSet.fromDoc(
-                  d as DocumentSnapshot<Map<String, dynamic>>);
-              if (qs.questionSetId.trim().isEmpty) continue;
-              list.add(qs);
-            } catch (_) {}
+          final fetched =
+              await _cloudFunctionsService.getDemographicQuestionSets(
+            organisationId: eventOrgId,
+          );
+          for (final qs in fetched) {
+            if (qs.questionSetId.trim().isEmpty) continue;
+            list.add(qs);
           }
         }
       } else {
         // For regular users (hosts/admins), load by userId
         final uid = user.uid;
-        final snap = await FirebaseFirestore.instance
-            .collection('demographicQuestionSets')
-            .where('userId', isEqualTo: uid)
-            .where('isDisabled', isEqualTo: false)
-            .get();
-
-        for (final d in snap.docs) {
-          try {
-            final qs = QuestionSet.fromDoc(
-                d as DocumentSnapshot<Map<String, dynamic>>);
-            if (qs.questionSetId.trim().isEmpty) continue;
-            list.add(qs);
-          } catch (_) {}
+        final fetched = await _cloudFunctionsService.getDemographicQuestionSets(
+          userId: uid,
+        );
+        for (final qs in fetched) {
+          if (qs.questionSetId.trim().isEmpty) continue;
+          list.add(qs);
         }
       }
 
@@ -291,14 +265,9 @@ class AdminEventDetailsController {
       if (_organisationController != null) {
         organisation = _organisationController!.getOrganisation();
       } else {
-        // For super admins/sales persons, load from Firestore
-        final doc = await FirebaseFirestore.instance
-            .collection('organisations')
-            .doc(organisationId)
-            .get();
-        if (doc.exists) {
-          organisation = Organisation.fromFirestore(doc);
-        }
+        // For super admins/sales persons, load from callable
+        organisation =
+            await _cloudFunctionsService.getOrganisation(organisationId);
       }
     } catch (e) {
       debugPrint('Error loading organisation: $e');
@@ -313,18 +282,9 @@ class AdminEventDetailsController {
   Future<void> _loadAvailableMenus() async {
     isMenusLoading.value = true;
     try {
-      Query<Map<String, dynamic>> q =
-          FirebaseFirestore.instance.collection('menus');
-
-      if (organisation?.organisationId != null &&
-          organisation!.organisationId!.isNotEmpty) {
-        q = q.where('organisationId', isEqualTo: organisation!.organisationId);
-      }
-
-      final snap = await q.orderBy('createdAt', descending: true).get();
-      final list = snap.docs
-          .map((d) => MenuModel.fromFirestore(d.data(), d.id))
-          .toList();
+      final list = await _cloudFunctionsService.getMenus(
+        organisationId: organisation?.organisationId,
+      );
 
       availableMenus.assignAll(list);
     } catch (e) {
@@ -337,16 +297,16 @@ class AdminEventDetailsController {
 
   /// Popup browsing: items for one menu
   Future<List<MenuItem>> fetchMenuItemsForMenu(String menuId) async {
-    final snap = await FirebaseFirestore.instance
-        .collection('menu_items')
-        .where('menuId', isEqualTo: menuId)
-        .orderBy('category')
-        .orderBy('createdAt', descending: false)
-        .get();
-
-    return snap.docs.map((d) {
-      final data = d.data();
-      final item = MenuItem.fromFirestore(data, d.id);
+    final items = await _cloudFunctionsService.getMenuItemsForMenu(menuId);
+    return items.map((item) {
+      final data = <String, dynamic>{
+        'foodType': item.foodType == FoodType.veg
+            ? 'veg'
+            : item.foodType == FoodType.nonVeg
+                ? 'non_veg'
+                : null,
+        'isVeg': item.foodType == FoodType.veg,
+      };
       return _hydrateFoodType(item, data);
     }).toList();
   }
@@ -391,15 +351,16 @@ class AdminEventDetailsController {
     if (id.isEmpty) return null;
 
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('menu_items')
-          .doc(id)
-          .get();
-
-      if (!doc.exists || doc.data() == null) return null;
-
-      final data = doc.data()!;
-      final item = MenuItem.fromFirestore(data, doc.id);
+      final item = await _cloudFunctionsService.getMenuItemById(id);
+      if (item == null) return null;
+      final data = <String, dynamic>{
+        'foodType': item.foodType == FoodType.veg
+            ? 'veg'
+            : item.foodType == FoodType.nonVeg
+                ? 'non_veg'
+                : null,
+        'isVeg': item.foodType == FoodType.veg,
+      };
       return _hydrateFoodType(item, data);
     } catch (e, st) {
       debugPrint('fetchMenuItemById($id) error: $e\n$st');
@@ -412,25 +373,20 @@ class AdminEventDetailsController {
     final ids = _normalizeIds(menuItemIds);
     if (ids.isEmpty) return const [];
 
-    final Map<String, MenuItem> byId = {};
-    const batchSize = 10;
-
-    for (int i = 0; i < ids.length; i += batchSize) {
-      final batch = ids.sublist(i, math.min(i + batchSize, ids.length));
-      try {
-        final snap = await FirebaseFirestore.instance
-            .collection('menu_items')
-            .where(FieldPath.documentId, whereIn: batch)
-            .get();
-
-        for (final d in snap.docs) {
-          final data = d.data();
-          final item = MenuItem.fromFirestore(data, d.id);
-          byId[d.id] = _hydrateFoodType(item, data);
-        }
-      } catch (e, st) {
-        debugPrint('fetchMenuItemsByIds batch error: $e\n$st');
-      }
+    final fetched = await _cloudFunctionsService.getMenuItemsByIds(ids);
+    final byId = <String, MenuItem>{};
+    for (final item in fetched) {
+      final itemId = item.menuItemId?.trim();
+      if (itemId == null || itemId.isEmpty) continue;
+      final data = <String, dynamic>{
+        'foodType': item.foodType == FoodType.veg
+            ? 'veg'
+            : item.foodType == FoodType.nonVeg
+                ? 'non_veg'
+                : null,
+        'isVeg': item.foodType == FoodType.veg,
+      };
+      byId[itemId] = _hydrateFoodType(item, data);
     }
 
     final out = <MenuItem>[];
@@ -479,7 +435,7 @@ class AdminEventDetailsController {
     selectedMenuItemIds.refresh();
     await _refreshSelectedMenuItems(ids: cleaned);
 
-    await firestore.updateEventFields(_eventDocId, {
+    await _cloudFunctionsService.updateEventFields(_eventDocId, {
       'selectedMenuItemIds': cleaned,
 
       // delete legacy fields
@@ -531,7 +487,7 @@ class AdminEventDetailsController {
       );
       if (!confirmed) return;
 
-      await firestore.updateEventFields(_eventDocId, {
+      await _cloudFunctionsService.updateEventFields(_eventDocId, {
         'selectedDemographicQuestionSetId': FieldValue.delete(),
       });
 
@@ -540,7 +496,10 @@ class AdminEventDetailsController {
     }
 
     selectedDemographicSetId.value = questionSetId;
-    await firestore.chooseDemographicSetForEvent(_eventDocId, questionSetId);
+    await _cloudFunctionsService.chooseDemographicSetForEvent(
+      _eventDocId,
+      questionSetId,
+    );
   }
 
   Future<void> chooseDemographicSet(String? questionSetId) async {
@@ -548,7 +507,10 @@ class AdminEventDetailsController {
     if (_eventDocId.isEmpty) return;
 
     selectedDemographicSetId.value = questionSetId;
-    await firestore.chooseDemographicSetForEvent(_eventDocId, questionSetId);
+    await _cloudFunctionsService.chooseDemographicSetForEvent(
+      _eventDocId,
+      questionSetId,
+    );
   }
 
   void openDemographicPicker(BuildContext context) {
@@ -582,7 +544,7 @@ class AdminEventDetailsController {
       'address': address,
     };
 
-    await firestore.updateEventFields(_eventDocId, payload);
+    await _cloudFunctionsService.updateEventFields(_eventDocId, payload);
   }
 
   Future<void> updateEventVenueAndPhotos({
@@ -590,7 +552,7 @@ class AdminEventDetailsController {
   }) async {
     if (_eventDocId.isEmpty) return;
 
-    await firestore.updateEventFields(_eventDocId, {
+    await _cloudFunctionsService.updateEventFields(_eventDocId, {
       'venueId': venueId,
     });
 
@@ -624,7 +586,7 @@ class AdminEventDetailsController {
       final storagePath = await _storageServices.uploadImage(image);
 
       // Update Firestore with the storage path
-      await firestore.updateEventFields(_eventDocId, {
+      await _cloudFunctionsService.updateEventFields(_eventDocId, {
         'coverImageUrl': storagePath,
       });
 

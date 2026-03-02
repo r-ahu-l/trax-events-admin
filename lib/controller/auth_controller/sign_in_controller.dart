@@ -1,14 +1,17 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/services/auth_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Controller for managing sign-in and sign-up functionality
 class SignInController extends GetxController {
   final AuthServices _authServices = AuthServices();
   final AuthController _authController = Get.find<AuthController>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
 
   // Observables
   final isLoading = false.obs;
@@ -31,8 +34,6 @@ class SignInController extends GetxController {
   final shouldNavigateToHostEvents = false.obs;
   final shouldNavigateToSalesPersonDashboard = false.obs;
   final shouldNavigateToSuperAdminDashboard = false.obs;
-
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   void toggleSignUpMode() => isSignUpMode.value = !isSignUpMode.value;
   void togglePasswordVisibility() =>
@@ -78,16 +79,26 @@ class SignInController extends GetxController {
         return;
       } else {
         print('🔐 Starting sign-in process...');
-        userCredential = await _authServices.signInWithEmailAndPassword(
+        userCredential =
+            await _authController.signInWithCloudFunctionEmailPassword(
           email: email,
           password: password,
         );
         print('✅ Sign-in successful for user: ${userCredential.user?.email}');
 
         print('🔄 Loading user profile and routing...');
-        await _postAuthRoute(userCredential);
+        await _postAuthRoute(
+          userCredential,
+          signedInWithPassword: true,
+        );
         print('✅ Post-auth routing complete');
       }
+    } on FirebaseFunctionsException catch (e) {
+      print('❌ Cloud function sign-in error: ${e.code} - ${e.message}');
+      _showErrorMessage(_niceFunctionsError(e));
+    } on FirebaseAuthException catch (e) {
+      print('❌ Firebase auth sign-in error: ${e.code} - ${e.message}');
+      _showErrorMessage(_niceFirebaseAuthError(e));
     } catch (e) {
       print('❌ Sign-in error: $e');
       _showErrorMessage(e.toString());
@@ -166,23 +177,17 @@ class SignInController extends GetxController {
 
   // Create users/{uid} if missing (for OAuth sign-up)
   Future<void> _ensureUserProfileExists(User user) async {
-    final ref = _db.collection('users').doc(user.uid);
-    final snap = await ref.get();
-    if (snap.exists) return;
-
-    await ref.set({
-      'uid': user.uid,
-      'email': user.email,
-      'displayName': user.displayName,
-      'role': 'admin', // ✅ admin portal default
-      'organisationId': null,
-      'createdAt': FieldValue.serverTimestamp(),
-      'modifiedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    await _cloudFunctionsService.ensureCurrentUserProfile(
+      email: user.email,
+      displayName: user.displayName,
+    );
   }
 
   // Routing after any auth
-  Future<void> _postAuthRoute(UserCredential userCredential) async {
+  Future<void> _postAuthRoute(
+    UserCredential userCredential, {
+    bool signedInWithPassword = false,
+  }) async {
     print('📍 _postAuthRoute: Starting...');
     final user = userCredential.user;
     if (user == null) {
@@ -228,12 +233,12 @@ class SignInController extends GetxController {
     }
 
     // ✅ only require email verification for password users
-    final signedInWithPassword =
+    final isPasswordSignIn = signedInWithPassword ||
         user.providerData.any((p) => p.providerId == 'password');
 
     print(
-        '📍 _postAuthRoute: Signed in with password: $signedInWithPassword, Email verified: ${user.emailVerified}');
-    if (signedInWithPassword && !user.emailVerified) {
+        '📍 _postAuthRoute: Signed in with password: $isPasswordSignIn, Email verified: ${user.emailVerified}');
+    if (isPasswordSignIn && !user.emailVerified) {
       print('✅ _postAuthRoute: Navigating to email verification');
       shouldNavigateToEmailVerification.value = true;
       return;
@@ -293,6 +298,24 @@ class SignInController extends GetxController {
         return 'Network error. Please check your internet connection.';
       default:
         return e.message ?? 'Authentication error. Please try again.';
+    }
+  }
+
+  String _niceFunctionsError(FirebaseFunctionsException e) {
+    switch (e.code) {
+      case 'unauthenticated':
+        return 'Invalid email or password.';
+      case 'permission-denied':
+        return e.message ??
+            'You do not have access to this portal with this account.';
+      case 'resource-exhausted':
+        return 'Too many login attempts. Try again later.';
+      case 'unavailable':
+        return 'Authentication service is temporarily unavailable.';
+      case 'invalid-argument':
+        return e.message ?? 'Invalid login request.';
+      default:
+        return e.message ?? 'Login failed. Please try again.';
     }
   }
 }

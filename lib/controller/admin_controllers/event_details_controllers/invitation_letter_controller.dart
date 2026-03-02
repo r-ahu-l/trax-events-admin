@@ -1,15 +1,17 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:get/get.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
 import 'package:trax_admin_portal/models/event.dart';
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
 import 'package:universal_html/html.dart' as html;
 
 class InvitationLetterController extends GetxController {
   final StorageServices _storageServices = Get.find<StorageServices>();
-  final FirestoreServices _firestoreServices = Get.find<FirestoreServices>();
-  final SnackbarMessageController _snackbarController = Get.find<SnackbarMessageController>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
+  final SnackbarMessageController _snackbarController =
+      Get.find<SnackbarMessageController>();
 
   /// Selected file for the invitation letter (local, not yet uploaded)
   Rx<PlatformFile?> invitationFile = Rx<PlatformFile?>(null);
@@ -109,7 +111,7 @@ class InvitationLetterController extends GetxController {
         invitationLetterUrl: downloadUrl,
       );
 
-      await _firestoreServices.updateEvent(updatedEvent);
+      await _cloudFunctionsService.updateEvent(updatedEvent);
 
       print('Event updated in Firestore');
 
@@ -117,16 +119,18 @@ class InvitationLetterController extends GetxController {
       currentEvent.value = updatedEvent;
       invitationLetterPath.value = path;
       invitationLetterUrl.value = downloadUrl;
-      
+
       // Clear the local file since it's now uploaded
       invitationFile.value = null;
 
       // Show success message
-      _snackbarController.showSuccessMessage('Invitation letter uploaded successfully');
+      _snackbarController
+          .showSuccessMessage('Invitation letter uploaded successfully');
     } catch (e) {
       errorMessage.value = 'Failed to upload: $e';
       print('Error uploading invitation letter: $e');
-      _snackbarController.showErrorMessage('Failed to upload invitation letter: $e');
+      _snackbarController
+          .showErrorMessage('Failed to upload invitation letter: $e');
     } finally {
       isUploading.value = false;
     }
@@ -157,18 +161,20 @@ class InvitationLetterController extends GetxController {
         invitationLetterUrl: '',
       );
 
-      await _firestoreServices.updateEvent(updatedEvent);
+      await _cloudFunctionsService.updateEvent(updatedEvent);
 
       // Step 3: Update local state
       currentEvent.value = updatedEvent;
       invitationLetterPath.value = '';
       invitationLetterUrl.value = '';
 
-      _snackbarController.showSuccessMessage('Invitation letter deleted successfully');
+      _snackbarController
+          .showSuccessMessage('Invitation letter deleted successfully');
     } catch (e) {
       errorMessage.value = 'Failed to delete: $e';
       print('Error deleting invitation letter: $e');
-      _snackbarController.showErrorMessage('Failed to delete invitation letter: $e');
+      _snackbarController
+          .showErrorMessage('Failed to delete invitation letter: $e');
     } finally {
       isUploading.value = false;
     }
@@ -194,7 +200,7 @@ class InvitationLetterController extends GetxController {
   /// Get file size in readable format
   String getFileSize() {
     if (invitationFile.value == null) return '';
-    
+
     final bytes = invitationFile.value!.size;
     if (bytes < 1024) {
       return '$bytes B';
@@ -236,7 +242,7 @@ class InvitationLetterController extends GetxController {
 
       // Get filename from path
       final fileName = invitationLetterPath.value.split('/').last;
-      
+
       // Show downloading message
       _snackbarController.showInfoMessage('Downloading $fileName...');
 
@@ -244,14 +250,14 @@ class InvitationLetterController extends GetxController {
       final anchor = html.AnchorElement(href: invitationLetterUrl.value)
         ..target = 'blank'
         ..download = fileName;
-      
+
       // Trigger download
       anchor.click();
 
       // Show success message after a short delay
       await Future.delayed(const Duration(milliseconds: 500));
-      _snackbarController.showSuccessMessage('$fileName downloaded successfully');
-      
+      _snackbarController
+          .showSuccessMessage('$fileName downloaded successfully');
     } catch (e) {
       print('Error downloading invitation letter: $e');
       _snackbarController.showErrorMessage('Failed to download file: $e');

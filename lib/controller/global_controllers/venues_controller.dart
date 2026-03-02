@@ -2,12 +2,13 @@ import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
 import 'package:trax_admin_portal/models/venue.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
 import 'package:trax_admin_portal/utils/loader.dart';
 
 class VenuesController extends GetxController {
-  final FirestoreServices _firestoreServices = Get.find<FirestoreServices>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
   final AuthController _authController = Get.find<AuthController>();
   final StorageServices _storageServices = Get.find<StorageServices>();
   final SnackbarMessageController snackbarMessageController =
@@ -88,7 +89,7 @@ class VenuesController extends GetxController {
         return;
       }
 
-      final allVenues = await _firestoreServices.getVenues(organisationId);
+      final allVenues = await _cloudFunctionsService.getVenues(organisationId);
       final withUrls = await _withPhotoUrls(allVenues);
       venues.assignAll(withUrls);
       print(
@@ -115,7 +116,7 @@ class VenuesController extends GetxController {
     Venue? venue = getVenueById(venueId);
     if (venue != null) return venue;
     try {
-      final fetchedVenue = await _firestoreServices.getVenueById(venueId);
+      final fetchedVenue = await _cloudFunctionsService.getVenueById(venueId);
 
       // Load photo URLs from storage
       final venuesWithUrls = await _withPhotoUrls([fetchedVenue]);
@@ -140,7 +141,7 @@ class VenuesController extends GetxController {
       showLoadingIndicator();
 
       // Delete the document in Firestore
-      await _firestoreServices.deleteVenue(venueId);
+      await _cloudFunctionsService.deleteVenue(venueId);
       venues.removeWhere((venue) => venue.venueID == venueId);
 
       // Clear from any cached menu lists (menusByVenue)

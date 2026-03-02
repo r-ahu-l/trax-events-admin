@@ -1,12 +1,14 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/models/menu_model.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/utils/enums/sort_type.dart';
 
 class MenusListController extends GetxController {
   final AuthController _authController = Get.find<AuthController>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
 
   final isLoading = true.obs;
   final isDeleting = false.obs; // ← NEW
@@ -35,25 +37,10 @@ class MenusListController extends GetxController {
 
       final orgId = _authController.organisationId.value;
       debugPrint('MenusListController – organisationId = $orgId');
-
-      // base collection
-      Query<Map<String, dynamic>> query =
-          FirebaseFirestore.instance.collection('menus');
-
-      // if orgId is available, filter by it; otherwise load all menus
-      if (orgId != null && orgId.isNotEmpty) {
-        query = query.where('organisationId', isEqualTo: orgId);
-      }
-
-      query = query.orderBy('createdAt', descending: true);
-
-      final snap = await query.get();
-      debugPrint(
-          'MenusListController – menu sets fetched: ${snap.docs.length}');
-
-      final list = snap.docs.map((doc) {
-        return MenuModel.fromFirestore(doc.data(), doc.id);
-      }).toList();
+      final list = await _cloudFunctionsService.getMenus(
+        organisationId: (orgId != null && orgId.isNotEmpty) ? orgId : null,
+      );
+      debugPrint('MenusListController – menu sets fetched: ${list.length}');
 
       menuSets.assignAll(list);
       _applyFilters();
@@ -127,26 +114,7 @@ class MenusListController extends GetxController {
       isDeleting.value = true;
 
       final menuId = menu.id;
-      final firestore = FirebaseFirestore.instance;
-
-      // 1) delete all menu_items where menuId == this menu.id
-      final itemsSnap = await firestore
-          .collection('menu_items')
-          .where('menuId', isEqualTo: menuId)
-          .get();
-
-      final batch = firestore.batch();
-
-      for (final doc in itemsSnap.docs) {
-        batch.delete(doc.reference);
-      }
-
-      // 2) delete the menu doc itself
-      final menuDocRef = firestore.collection('menus').doc(menuId);
-      batch.delete(menuDocRef);
-
-      // 3) commit batch
-      await batch.commit();
+      await _cloudFunctionsService.deleteMenuAndItems(menuId);
 
       // 4) update local lists
       menuSets.removeWhere((m) => m.id == menuId);

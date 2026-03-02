@@ -6,7 +6,7 @@ import 'package:trax_admin_portal/features/super_admin/companies/controllers/com
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/theme/app_colors.dart';
 import 'package:trax_admin_portal/theme/styled_app_text.dart';
 import 'package:trax_admin_portal/utils/enums/sizes.dart';
@@ -18,29 +18,32 @@ import 'package:trax_admin_portal/widgets/dialogs/dialogs.dart';
 class CompanyCard extends StatelessWidget {
   final CompanySummary company;
   final AuthController authController;
-  final FirestoreServices firestoreServices;
+  final CloudFunctionsService cloudFunctionsService;
   final PaymentsController paymentsController;
 
   const CompanyCard({
     super.key,
     required this.company,
     required this.authController,
-    required this.firestoreServices,
+    required this.cloudFunctionsService,
     required this.paymentsController,
   });
 
   @override
   Widget build(BuildContext context) {
     final isBlocked = company.isDisabled;
-    
+
     return Card(
       margin: EdgeInsets.only(bottom: AppSpacing.sm(context)),
       elevation: 2,
-      color: isBlocked ? const Color(0xFFFFF3E0) : null, // Light amber/orange for blocked
+      color: isBlocked
+          ? const Color(0xFFFFF3E0)
+          : null, // Light amber/orange for blocked
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: isBlocked 
-            ? const BorderSide(color: Color(0xFFFF9800), width: 2) // Orange border
+        side: isBlocked
+            ? const BorderSide(
+                color: Color(0xFFFF9800), width: 2) // Orange border
             : BorderSide.none,
       ),
       child: InkWell(
@@ -78,14 +81,14 @@ class CompanyCard extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context) {
     final isBlocked = company.isDisabled;
-    
+
     return Row(
       children: [
         Container(
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: isBlocked 
+            color: isBlocked
                 ? const Color(0xFFFFE0B2) // Light orange
                 : AppColors.primary.withOpacity(0.1),
             borderRadius: BorderRadius.circular(10),
@@ -96,7 +99,9 @@ class CompanyCard extends StatelessWidget {
               company.companyName.isNotEmpty
                   ? company.companyName[0].toUpperCase()
                   : '?',
-              color: isBlocked ? const Color(0xFFE65100) : AppColors.primary, // Dark orange
+              color: isBlocked
+                  ? const Color(0xFFE65100)
+                  : AppColors.primary, // Dark orange
               weight: FontWeight.w700,
             ),
           ),
@@ -115,11 +120,13 @@ class CompanyCard extends StatelessWidget {
               if (isBlocked) ...[
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFE0B2), // Light orange
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFF9800)), // Orange
+                    border:
+                        Border.all(color: const Color(0xFFFF9800)), // Orange
                   ),
                   child: const Text(
                     'BLOCKED',
@@ -343,7 +350,8 @@ class CompanyCard extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFF2E7D32), // Dark green
                 side: const BorderSide(color: Color(0xFF4CAF50)), // Green
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               ),
             ),
           )
@@ -356,7 +364,8 @@ class CompanyCard extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFFE65100), // Dark orange
                 side: const BorderSide(color: Color(0xFFFF9800)), // Orange
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               ),
             ),
           ),
@@ -364,7 +373,8 @@ class CompanyCard extends StatelessWidget {
     );
   }
 
-  void _showBlockConfirmation(BuildContext context, CompaniesController controller) {
+  void _showBlockConfirmation(
+      BuildContext context, CompaniesController controller) {
     Dialogs.showConfirmationDialog(
       context,
       'Are you sure you want to block "${company.companyName}"?\n\nThis will prevent the organization from logging in and disable all host and admin users in this organization.',
@@ -375,7 +385,8 @@ class CompanyCard extends StatelessWidget {
     );
   }
 
-  void _showUnblockConfirmation(BuildContext context, CompaniesController controller) {
+  void _showUnblockConfirmation(
+      BuildContext context, CompaniesController controller) {
     Dialogs.showConfirmationDialog(
       context,
       'Are you sure you want to unblock "${company.companyName}"?\n\nThis will allow the organization to log in again and re-enable all host and admin users.',
@@ -389,7 +400,7 @@ class CompanyCard extends StatelessWidget {
   Future<void> _handleTap(BuildContext context) async {
     try {
       final org =
-          await firestoreServices.getOrganisation(company.organisationId);
+          await cloudFunctionsService.getOrganisation(company.organisationId);
       authController.setSelectedOrganisation(org);
       if (context.mounted) {
         // Redirect based on user role

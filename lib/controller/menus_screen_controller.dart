@@ -4,16 +4,17 @@ import 'package:image_picker/image_picker.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
 import 'package:trax_admin_portal/models/menu_model.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/services/image_services.dart';
 import 'package:trax_admin_portal/services/storage_services.dart';
 // loader not required in this controller
-
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 class MenusScreenController extends GetxController {
   final ImageServices _imageServices = ImageServices();
   final StorageServices _storageServices = Get.find<StorageServices>();
   final AuthController _authController = Get.find<AuthController>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
 
   // Loading states
   final isLoading = false.obs;
@@ -60,7 +61,7 @@ class MenusScreenController extends GetxController {
 
   /// Creates a new **Menu** (menu set) in the `menus` collection.
   ///
-  /// Firestore doc structure:
+  /// Stored via cloud function:
   /// menus/{menuId} {
   ///   menuId,
   ///   organisationId,
@@ -100,53 +101,25 @@ class MenusScreenController extends GetxController {
         }
       }
 
-      // 2) Prepare doc ref in `menus` collection
-      final menusRef = FirebaseFirestore.instance.collection('menus').doc();
-      final menuId = menusRef.id;
-
-      // 3) Write initial data (with server timestamps)
-      await menusRef.set({
-        'menuId': menuId,
-        'organisationId': organisationId,
-        'name': name.trim(),
-        'description':
+      // 2) Create menu through callable
+      var createdMenu = await _cloudFunctionsService.createMenu(
+        organisationId: organisationId,
+        name: name.trim(),
+        description:
             (description?.trim().isEmpty ?? true) ? null : description!.trim(),
-        'coverImagePath': coverImagePath ?? '',
-        'imageUrl': null,
-        'isDisabled': false,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+        coverImagePath: coverImagePath ?? '',
+      );
 
-      // 4) Read back to get real timestamps
-      final snap = await menusRef.get();
-      final data = snap.data() ?? {};
-
-      // 5) Build MenuModel used by UI
-      var createdMenu = MenuModel.fromFirestore(data, menuId);
-
-      // 6) If we want a public URL for the cover, update the doc once more
+      // 3) If we want a public URL for the cover, update once more via callable
       if (createdMenu.coverImagePath != null &&
           createdMenu.coverImagePath!.isNotEmpty) {
         try {
           final imageUrl =
               await _storageServices.loadImageURL(createdMenu.coverImagePath!);
           if (imageUrl != null && imageUrl.isNotEmpty) {
-            await menusRef.update({
-              'imageUrl': imageUrl,
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
-
-            createdMenu = MenuModel(
-              id: createdMenu.id,
-              organisationId: createdMenu.organisationId,
-              name: createdMenu.name,
-              description: createdMenu.description,
-              coverImagePath: createdMenu.coverImagePath,
-              imageUrl: imageUrl,
-              isDisabled: createdMenu.isDisabled,
-              createdAt: createdMenu.createdAt,
-              updatedAt: createdMenu.updatedAt,
+            createdMenu = await _cloudFunctionsService.updateMenuFields(
+              createdMenu.id,
+              {'imageUrl': imageUrl},
             );
           }
         } catch (e) {

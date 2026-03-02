@@ -1,10 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/models/organisation.dart';
 import 'package:trax_admin_portal/models/user_model.dart';
 import 'package:go_router/go_router.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
 // Removed unused import for SharedPrefServices
 import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
@@ -13,7 +11,6 @@ import 'package:trax_admin_portal/utils/enums/user_type.dart';
 class AuthController extends GetxController {
   /// Snackbar controller for showing global messages
   SnackbarMessageController? _snackbarController;
-  late final FirestoreServices _firestoreServices;
   // Removed unused _sharedPrefServices
   late final CloudFunctionsService _cloudFunctionsService;
 
@@ -35,9 +32,7 @@ class AuthController extends GetxController {
 
   final FirebaseAuth firebaseAuth = FirebaseAuth.instance;
 
-  AuthController()
-      : _firestoreServices = Get.find<FirestoreServices>(),
-        _cloudFunctionsService = Get.find<CloudFunctionsService>();
+  AuthController() : _cloudFunctionsService = Get.find<CloudFunctionsService>();
 
   @override
   void onInit() {
@@ -90,6 +85,27 @@ class AuthController extends GetxController {
     _isAuthenticated.value = value;
   }
 
+  Future<UserCredential> signInWithCloudFunctionEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    final loginResponse = await _cloudFunctionsService.loginBySalesAndAdmin(
+      email: email,
+      password: password,
+    );
+
+    final customToken = (loginResponse['customToken'] ?? '').toString().trim();
+    if (customToken.isEmpty) {
+      throw Exception('Login failed: custom token was not returned');
+    }
+
+    if (firebaseAuth.currentUser != null) {
+      await firebaseAuth.signOut();
+    }
+
+    return firebaseAuth.signInWithCustomToken(customToken);
+  }
+
   Future<void> fetchOrganisation() async {
     if (organisationId.value == null || organisationId.value!.isEmpty) {
       print('Organisation ID is null or empty, cannot fetch organisation');
@@ -100,7 +116,7 @@ class AuthController extends GetxController {
     try {
       print('Fetching organisation with ID: ${organisationId.value}');
       final org =
-          await _firestoreServices.getOrganisation(organisationId.value!);
+          await _cloudFunctionsService.getOrganisation(organisationId.value!);
       organisation.value = org;
       print('Organisation fetched successfully: ${org.name}');
     } catch (e) {
@@ -108,10 +124,6 @@ class AuthController extends GetxController {
       organisation.value = null;
     }
   }
-
-  // ───────────────────────────────────────────────────────────────
-  // NEW: check org by looking at Firestore users/{uid}
-  // ───────────────────────────────────────────────────────────────
 
   Future<void> checkOrganisationForCurrentUser() async {
     final user = firebaseAuth.currentUser;
@@ -122,13 +134,8 @@ class AuthController extends GetxController {
       return;
     }
 
-    // Prefer Firestore users/{uid}.organisationId
-    final userDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
-    final data = userDoc.data();
-    final orgIdFromUser = data?['organisationId'] as String?;
+    final profile = await _cloudFunctionsService.getCurrentUserProfile();
+    final orgIdFromUser = profile?['organisationId'] as String?;
 
     if (orgIdFromUser != null && orgIdFromUser.isNotEmpty) {
       organisationId.value = orgIdFromUser;
@@ -160,34 +167,14 @@ class AuthController extends GetxController {
     print('🔍 loadUserProfile: Firebase Auth UID: ${currentUser.uid}');
 
     try {
-      // First try to find user document by UID (preferred)
-      print('🔍 loadUserProfile: Fetching user document by UID...');
-      var userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .get();
+      print('🔍 loadUserProfile: Fetching user profile via cloud function...');
+      final profile = await _cloudFunctionsService.getCurrentUserProfile();
 
-      // If not found by UID, try to find by email
-      if (!userDoc.exists && currentUser.email != null) {
-        print('🔍 loadUserProfile: Not found by UID, searching by email...');
-        final querySnapshot = await FirebaseFirestore.instance
-            .collection('users')
-            .where('email', isEqualTo: currentUser.email)
-            .limit(1)
-            .get();
+      print('🔍 loadUserProfile: User profile exists: ${profile != null}');
+      print('🔍 loadUserProfile: Profile doc ID: ${profile?['docId']}');
 
-        if (querySnapshot.docs.isNotEmpty) {
-          userDoc = querySnapshot.docs.first;
-          print(
-              '🔍 loadUserProfile: Found user document by email at: ${userDoc.id}');
-        }
-      }
-
-      print('🔍 loadUserProfile: User document exists: ${userDoc.exists}');
-      print('🔍 loadUserProfile: Document ID: ${userDoc.id}');
-
-      if (userDoc.exists) {
-        final data = userDoc.data()!;
+      if (profile != null) {
+        final data = Map<String, dynamic>.from(profile);
         final roleString = data['role'] as String? ?? '';
         final orgId = data['organisationId'] as String?;
         final userIdField = data['userId'] as String?;
@@ -209,7 +196,7 @@ class AuthController extends GetxController {
           // Super admin: fetch all organisations
           try {
             organisations.value =
-                await _firestoreServices.getAllOrganisations();
+                await _cloudFunctionsService.getAllOrganisations();
             _companyInfoExists.value = organisations.isNotEmpty;
             organisation.value =
                 organisations.isNotEmpty ? organisations.first : null;
@@ -241,7 +228,7 @@ class AuthController extends GetxController {
             // Sales people can view all organisations (like super admins)
             try {
               organisations.value =
-                  await _firestoreServices.getAllOrganisations();
+                  await _cloudFunctionsService.getAllOrganisations();
               print(
                   '✅ Loaded ${organisations.length} organisations for sales person');
             } catch (e) {
@@ -261,8 +248,8 @@ class AuthController extends GetxController {
         }
       }
 
-      // User exists in Firestore but has no supported role
-      if (userDoc.exists) {
+      // User exists but has no supported role for this portal
+      if (profile != null) {
         // Not a supported role
         userRole.value = null;
         organisationId.value = null;
@@ -273,8 +260,7 @@ class AuthController extends GetxController {
         _snackbarController?.showErrorMessage(
             'This portal is only for Super Admin and Sales Person accounts.');
       } else {
-        // User exists in Firebase Auth but not in Firestore yet.
-        // This only happens for FIRST signup before handleNewUser runs.
+        // User exists in Firebase Auth but profile doesn't exist yet.
         userRole.value = null;
         organisationId.value = null;
         _companyInfoExists.value = false;

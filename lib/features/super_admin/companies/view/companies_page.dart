@@ -9,7 +9,7 @@ import 'package:trax_admin_portal/features/super_admin/companies/widgets/compani
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/helper/screen_size.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/theme/app_colors.dart';
 import 'package:trax_admin_portal/utils/enums/sizes.dart';
 
@@ -24,14 +24,14 @@ class CompaniesPage extends StatefulWidget {
 class _CompaniesPageState extends State<CompaniesPage> {
   late final CompaniesController controller;
   late final AuthController authController;
-  late final FirestoreServices firestoreServices;
+  late final CloudFunctionsService cloudFunctionsService;
 
   @override
   void initState() {
     super.initState();
     controller = Get.put(CompaniesController());
     authController = Get.find<AuthController>();
-    firestoreServices = FirestoreServices();
+    cloudFunctionsService = Get.find<CloudFunctionsService>();
   }
 
   @override
@@ -86,7 +86,7 @@ class _CompaniesPageState extends State<CompaniesPage> {
                   controller: controller,
                   isPhone: isPhone,
                   authController: authController,
-                  firestoreServices: firestoreServices,
+                  cloudFunctionsService: cloudFunctionsService,
                 );
               }),
             ),

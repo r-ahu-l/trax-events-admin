@@ -1,21 +1,19 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/global_controllers/events_controller.dart';
 import 'package:trax_admin_portal/models/guest_model.dart';
-import 'package:trax_admin_portal/services/firestore_services/firestore_services.dart';
+import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/services/parsers/file_parser/guest_model_csv_parser.dart';
 import 'package:trax_admin_portal/services/parsers/file_parser/guest_model_xlsx_parser.dart';
 import 'package:trax_admin_portal/utils/enums/genders.dart';
-import 'package:uuid/uuid.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 
 class AdminGuestListController extends GetxController {
   final formKey = GlobalKey<FormState>();
-  
-  // Add FirestoreServices instance
-  final FirestoreServices _firestoreServices = Get.find<FirestoreServices>();
+
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
 
   final name = TextEditingController();
   final email = TextEditingController();
@@ -50,17 +48,11 @@ class AdminGuestListController extends GetxController {
   final isInitialized = false.obs;
 
   late String eventId;
-
-  final _uuid = const Uuid();
+  Timer? _guestsRefreshTimer;
 
   void setEventId(String id) {
     eventId = id;
     _listenToGuestChanges();
-  }
-
-  String _newToken() {
-    // creates a long token similar to your screenshot (64-ish chars)
-    return (_uuid.v4() + _uuid.v4()).replaceAll('-', '');
   }
 
   // ---------------------------
@@ -68,98 +60,25 @@ class AdminGuestListController extends GetxController {
   // ---------------------------
 
   void _listenToGuestChanges() {
-    FirebaseFirestore.instance
-        .collection("guests")
-        .where("eventId", isEqualTo: eventId)
-        .snapshots()
-        .listen((snapshot) {
-      final list = snapshot.docs
-          .map((d) => GuestModel.fromFirestore(d.data(), d.id))
-          .toList();
+    _guestsRefreshTimer?.cancel();
+    _loadGuestsOnce();
+    _guestsRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      _loadGuestsOnce();
+    });
+  }
 
+  Future<void> _loadGuestsOnce() async {
+    try {
+      final list = await _cloudFunctionsService.getGuestsByEvent(eventId);
       guests.assignAll(list);
       filteredGuests.assignAll(list);
-      // Reset pagination whenever the underlying filtered list changes.
       currentPage.value = 0;
       _updatePagination();
       isInitialized.value = true;
-    });
-  }
-
-  Future<Map<String, dynamic>> _getEventMeta() async {
-    final byDoc = await FirebaseFirestore.instance
-        .collection('events')
-        .doc(eventId)
-        .get();
-    if (byDoc.exists && byDoc.data() != null) return byDoc.data()!;
-
-    final q = await FirebaseFirestore.instance
-        .collection('events')
-        .where('eventId', isEqualTo: eventId)
-        .limit(1)
-        .get();
-
-    if (q.docs.isEmpty) {
-      throw Exception('Event not found for eventId=$eventId');
+    } catch (e, st) {
+      debugPrint('Failed to load guests for event $eventId: $e\n$st');
+      isInitialized.value = true;
     }
-    return q.docs.first.data();
-  }
-
-  Future<Map<String, dynamic>> _getEventData(String eventId) async {
-    final byDoc = await FirebaseFirestore.instance
-        .collection('events')
-        .doc(eventId)
-        .get();
-    if (byDoc.exists) return byDoc.data()!;
-
-    final q = await FirebaseFirestore.instance
-        .collection('events')
-        .where('eventId', isEqualTo: eventId)
-        .limit(1)
-        .get();
-
-    if (q.docs.isEmpty) throw Exception('Event not found for eventId=$eventId');
-    return q.docs.first.data();
-  }
-
-  Future<void> _createInvitationForGuest({
-    required String guestId,
-    required String guestEmail,
-  }) async {
-    final eventData = await _getEventData(eventId);
-
-    final orgId = (eventData['organisationId'] ?? '').toString();
-    final setId =
-        (eventData['selectedDemographicQuestionSetId'] ?? '').toString();
-
-    if (orgId.isEmpty) throw Exception('Event.organisationId missing');
-    if (setId.isEmpty) {
-      throw Exception('Event.selectedDemographicQuestionSetId missing');
-    }
-
-    final invRef = FirebaseFirestore.instance.collection('invitations').doc();
-    final invId = invRef.id;
-
-    final expiresAt =
-        Timestamp.fromDate(DateTime.now().add(const Duration(days: 14)));
-
-    await invRef.set({
-      'invitationId': invId,
-      'eventId': eventId,
-      'organisationId': orgId,
-      'guestId': guestId,
-      'guestEmail': guestEmail,
-      'demographicQuestionSetId': setId,
-      'token': _newToken(),
-      'expiresAt': expiresAt,
-      'used': false,
-
-      // match your screenshot fields
-      'sent': false,
-      'sendError': null,
-      'createdAt': FieldValue.serverTimestamp(),
-      'sentAt': FieldValue.serverTimestamp(),
-    });
   }
 
   // ---------------------------
@@ -172,7 +91,7 @@ class AdminGuestListController extends GetxController {
     if (!validateForm()) return false;
 
     try {
-      // Create GuestModel and use FirestoreServices to save (which will generate batch ID)
+      // Create GuestModel and save through Cloud Functions (server generates batch ID)
       final guest = GuestModel(
         name: name.text.trim(),
         email: email.text.trim(),
@@ -187,8 +106,9 @@ class AdminGuestListController extends GetxController {
         maxGuestInvite: maxGuestInvite.value,
       );
 
-      final savedGuest = await _firestoreServices.saveGuest(guest);
-      debugPrint('submitForm: guest created with batch ID, id=${savedGuest.guestId}, batchId=${savedGuest.batchId}');
+      final savedGuest = await _cloudFunctionsService.saveGuest(guest);
+      debugPrint(
+          'submitForm: guest created with batch ID, id=${savedGuest.guestId}, batchId=${savedGuest.batchId}');
       return true;
     } catch (e, st) {
       debugPrint('submitForm error: $e\n$st');
@@ -222,8 +142,8 @@ class AdminGuestListController extends GetxController {
         isInvited: false, // Keep existing or default
       );
 
-      // Use FirestoreServices to update (preserves batchId and other fields)
-      await _firestoreServices.updateGuest(guest);
+      // Update through Cloud Functions (preserves batchId and immutable fields)
+      await _cloudFunctionsService.updateGuest(guest);
       debugPrint('updateGuest: updated guest id=$_currentGuestId');
       return true;
     } catch (e, st) {
@@ -240,8 +160,8 @@ class AdminGuestListController extends GetxController {
     }
 
     try {
-      // Use FirestoreServices to update (preserves batchId and other fields)
-      await _firestoreServices.updateGuest(guest);
+      // Update through Cloud Functions (preserves batchId and immutable fields)
+      await _cloudFunctionsService.updateGuest(guest);
       debugPrint('updateGuestDirectly: updated guest id=${guest.guestId}');
       return true;
     } catch (e, st) {
@@ -312,7 +232,7 @@ class AdminGuestListController extends GetxController {
   // ---------------------------
 
   Future<void> deleteGuest(String guestId) async {
-    await FirebaseFirestore.instance.collection("guests").doc(guestId).delete();
+    await _cloudFunctionsService.deleteGuest(guestId);
   }
 
   // ---------------------------
@@ -381,8 +301,8 @@ class AdminGuestListController extends GetxController {
 
       for (final guest in uniqueGuests) {
         try {
-          // Use FirestoreServices.saveGuest which will generate batch ID
-          await _firestoreServices.saveGuest(guest);
+          // Save through Cloud Functions, which will generate a unique batch ID
+          await _cloudFunctionsService.saveGuest(guest);
           count++;
         } catch (e) {
           debugPrint('Failed to save guest ${guest.email}: $e');
@@ -405,63 +325,46 @@ class AdminGuestListController extends GetxController {
 
   Future<bool> inviteGuest(String guestId) async {
     try {
-      final guestDoc = await FirebaseFirestore.instance
-          .collection('guests')
-          .doc(guestId)
-          .get();
-      if (!guestDoc.exists) return false;
-
-      final guest = GuestModel.fromFirestore(guestDoc.data()!, guestDoc.id);
+      GuestModel? guestFromList;
+      for (final g in guests) {
+        if (g.guestId == guestId || g.docId == guestId) {
+          guestFromList = g;
+          break;
+        }
+      }
+      final guest =
+          guestFromList ?? await _cloudFunctionsService.getGuestById(guestId);
 
       if (guest.isDisabled == true) return false;
       if (guest.isInvited == true) return true;
       if (guest.email.trim().isEmpty) return false;
 
-      final eventMeta = await _getEventMeta();
-      final orgId = (eventMeta['organisationId'] ?? '').toString();
-      final setId =
-          (eventMeta['selectedDemographicQuestionSetId'] ?? '').toString();
-      
       // Get invitation code from EventsController
       final eventsController = Get.find<EventsController>();
-      final invitationCode = eventsController.getInvitationCodeByEventId(eventId);
+      final invitationCode =
+          eventsController.getInvitationCodeByEventId(eventId);
+      final event = await _cloudFunctionsService.getEventById(eventId);
+      final data = await _cloudFunctionsService.sendInvitationsForEvent(
+        event,
+        guests: [guest],
+        invitationCode: invitationCode,
+        batchId: guest.batchId,
+      );
+      final invited = (data['invited'] is int)
+          ? data['invited'] as int
+          : int.tryParse((data['invited'] ?? '0').toString()) ?? 0;
 
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('sendInvitations');
+      if (invited <= 0) return false;
 
-      final res = await callable.call({
-        'eventId': eventId,
-        'organisationId': orgId.isEmpty ? null : orgId,
-        'demographicQuestionSetId': setId.isEmpty ? null : setId,
-        if (invitationCode != null && invitationCode.trim().isNotEmpty)
-          'invitationCode': invitationCode,
-        'invitations': [
-          {
-            'guestEmail': guest.email.trim(),
-            'guestId': guest.guestId,
-            'guestName': guest.name,
-            'maxGuestInvite': guest.maxGuestInvite,
-            if (guest.batchId != null && guest.batchId!.trim().isNotEmpty)
-              'batchId': guest.batchId,
-          }
-        ],
-      });
+      final resolvedGuestId =
+          (guest.guestId != null && guest.guestId!.trim().isNotEmpty)
+              ? guest.guestId!.trim()
+              : guest.docId.trim();
+      if (resolvedGuestId.isEmpty) return false;
 
-      final data = Map<String, dynamic>.from(res.data as Map);
-      final invited = (data['invited'] ?? 0) as int;
-
-      if (invited > 0) {
-        await FirebaseFirestore.instance
-            .collection('guests')
-            .doc(guestId)
-            .update({
-          'isInvited': true,
-          'modifiedAt': FieldValue.serverTimestamp(),
-        });
-        return true;
-      }
-
-      return false;
+      await _cloudFunctionsService.markGuestsInvited([resolvedGuestId]);
+      await _loadGuestsOnce();
+      return true;
     } catch (e, st) {
       debugPrint('inviteGuest email error: $e\n$st');
       return false;
@@ -470,53 +373,23 @@ class AdminGuestListController extends GetxController {
 
   Future<int> inviteAllGuests() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('guests')
-          .where('eventId', isEqualTo: eventId)
-          .where('isDisabled', isEqualTo: false)
-          .where('isInvited', isEqualTo: false)
-          .get();
-
-      if (snapshot.docs.isEmpty) return 0;
-
-      final guestsToInvite = snapshot.docs
-          .map((d) => GuestModel.fromFirestore(d.data(), d.id))
+      final guestsToInvite = guests
+          .where((g) => !g.isDisabled && !g.isInvited)
           .where((g) => g.email.trim().isNotEmpty)
           .toList();
 
       if (guestsToInvite.isEmpty) return 0;
 
-      final eventMeta = await _getEventMeta();
-      final orgId = (eventMeta['organisationId'] ?? '').toString();
-      final setId =
-          (eventMeta['selectedDemographicQuestionSetId'] ?? '').toString();
-      
       // Get invitation code from EventsController
       final eventsController = Get.find<EventsController>();
-      final invitationCode = eventsController.getInvitationCodeByEventId(eventId);
-
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('sendInvitations');
-
-      final res = await callable.call({
-        'eventId': eventId,
-        'organisationId': orgId.isEmpty ? null : orgId,
-        'demographicQuestionSetId': setId.isEmpty ? null : setId,
-        if (invitationCode != null && invitationCode.trim().isNotEmpty)
-          'invitationCode': invitationCode,
-        'invitations': guestsToInvite
-            .map((g) => {
-                  'guestEmail': g.email.trim(),
-                  'guestId': g.guestId,
-                  'guestName': g.name,
-                  'maxGuestInvite': g.maxGuestInvite,
-                  if (g.batchId != null && g.batchId!.trim().isNotEmpty)
-                    'batchId': g.batchId,
-                })
-            .toList(),
-      });
-
-      final data = Map<String, dynamic>.from(res.data as Map);
+      final invitationCode =
+          eventsController.getInvitationCodeByEventId(eventId);
+      final event = await _cloudFunctionsService.getEventById(eventId);
+      final data = await _cloudFunctionsService.sendInvitationsForEvent(
+        event,
+        guests: guestsToInvite,
+        invitationCode: invitationCode,
+      );
       final results = (data['results'] as List?) ?? [];
 
       final sentEmails = results
@@ -527,22 +400,19 @@ class AdminGuestListController extends GetxController {
 
       if (sentEmails.isEmpty) return 0;
 
-      final batch = FirebaseFirestore.instance.batch();
-      int count = 0;
+      final invitedGuestIds = guestsToInvite
+          .where((g) => sentEmails.contains(g.email.trim().toLowerCase()))
+          .map((g) => (g.guestId != null && g.guestId!.trim().isNotEmpty)
+              ? g.guestId!.trim()
+              : g.docId.trim())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
 
-      for (final doc in snapshot.docs) {
-        final email =
-            (doc.data()['email'] ?? '').toString().trim().toLowerCase();
-        if (sentEmails.contains(email)) {
-          batch.update(doc.reference, {
-            'isInvited': true,
-            'modifiedAt': FieldValue.serverTimestamp(),
-          });
-          count++;
-        }
-      }
-
-      await batch.commit();
+      if (invitedGuestIds.isEmpty) return 0;
+      final count =
+          await _cloudFunctionsService.markGuestsInvited(invitedGuestIds);
+      await _loadGuestsOnce();
       return count;
     } catch (e, st) {
       debugPrint('inviteAllGuests email error: $e\n$st');
@@ -669,6 +539,7 @@ class AdminGuestListController extends GetxController {
 
   @override
   void onClose() {
+    _guestsRefreshTimer?.cancel();
     // Dispose controllers to avoid leaks
     name.dispose();
     email.dispose();
