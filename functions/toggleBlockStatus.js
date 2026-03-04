@@ -1,4 +1,5 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
@@ -24,7 +25,7 @@ import * as logger from "firebase-functions/logger";
  * - message: string
  * - affectedUsers: number (for organizations only)
  */
-export const toggleBlockStatus = onCall(async (request) => {
+export const toggleBlockStatus = createInternalCallable(async (request) => {
   const { auth, data } = request;
 
   // Security: Only super admins can block/unblock

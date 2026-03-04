@@ -16,6 +16,24 @@ class SuperAdminManagementServices {
   final CloudFunctionsService _cloudFunctionsService =
       Get.find<CloudFunctionsService>();
 
+  Future<Map<String, dynamic>> _callUsersManagement(
+    String action,
+    Map<String, dynamic> payload,
+  ) async {
+    final callable = _functions.httpsCallable('usersBySalesAndAdmin');
+    final result = await callable.call({
+      'type': 'other',
+      'operation': 'manage_super_admin',
+      'action': action,
+      ...payload,
+    });
+
+    if (result.data is Map) {
+      return Map<String, dynamic>.from(result.data as Map);
+    }
+    return {'data': result.data};
+  }
+
   /// Creates a new super admin via cloud function.
   ///
   /// This calls the manageSuperAdmin cloud function with action='create'
@@ -32,18 +50,16 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<SuperAdminModel> createSuperAdmin(SuperAdminModel superAdmin) async {
     try {
-      final callable = _functions.httpsCallable('manageSuperAdmin');
-      final result = await callable.call({
-        'action': 'create',
+      final result = await _callUsersManagement('create', {
         'email': superAdmin.email,
         'name': superAdmin.name,
         if (superAdmin.phoneNumber != null)
           'phoneNumber': superAdmin.phoneNumber,
       });
 
-      print('Super admin created: ${result.data}');
+      print('Super admin created: $result');
 
-      final uid = result.data['uid'] as String;
+      final uid = result['uid'] as String;
 
       // Return the created super admin with the UID
       return superAdmin.copyWith(
@@ -120,16 +136,14 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<SuperAdminModel> updateSuperAdmin(SuperAdminModel superAdmin) async {
     try {
-      final callable = _functions.httpsCallable('manageSuperAdmin');
-      final result = await callable.call({
-        'action': 'edit',
+      final result = await _callUsersManagement('edit', {
         'email': superAdmin.email,
         'name': superAdmin.name,
         if (superAdmin.phoneNumber != null)
           'phoneNumber': superAdmin.phoneNumber,
       });
 
-      print('Super admin updated: ${result.data}');
+      print('Super admin updated: $result');
       return superAdmin;
     } on FirebaseFunctionsException catch (e) {
       print('Error updating super admin: ${e.message}');
@@ -152,15 +166,12 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<void> setDisabledStatus(String email, bool isDisabled) async {
     try {
-      final callable = _functions.httpsCallable('manageSuperAdmin');
-      final result = await callable.call({
-        'action': 'disable',
+      final result = await _callUsersManagement('disable', {
         'email': email,
         'isDisabled': isDisabled,
       });
 
-      print(
-          'Super admin ${isDisabled ? "disabled" : "enabled"}: ${result.data}');
+      print('Super admin ${isDisabled ? "disabled" : "enabled"}: $result');
     } on FirebaseFunctionsException catch (e) {
       print(
           'Error ${isDisabled ? "disabling" : "enabling"} super admin: ${e.message}');
@@ -184,15 +195,12 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<void> setDeletedStatus(String email, bool isDeleted) async {
     try {
-      final callable = _functions.httpsCallable('manageSuperAdmin');
-      final result = await callable.call({
-        'action': 'delete',
+      final result = await _callUsersManagement('delete', {
         'email': email,
         'isDeleted': isDeleted,
       });
 
-      print(
-          'Super admin ${isDeleted ? "deleted" : "restored"}: ${result.data}');
+      print('Super admin ${isDeleted ? "deleted" : "restored"}: $result');
     } on FirebaseFunctionsException catch (e) {
       print(
           'Error ${isDeleted ? "deleting" : "restoring"} super admin: ${e.message}');
@@ -237,9 +245,7 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<void> resendPasswordSetupEmail(SuperAdminModel superAdmin) async {
     try {
-      final callable = _functions.httpsCallable('manageSuperAdmin');
-      await callable.call({
-        'action': 'create',
+      await _callUsersManagement('create', {
         'email': superAdmin.email,
         'name': superAdmin.name,
       });
@@ -265,9 +271,7 @@ class SuperAdminManagementServices {
   /// Throws [FirebaseFunctionsException] if the operation fails.
   Future<void> resetPassword(String email) async {
     try {
-      final callable = _functions.httpsCallable('manageSuperAdmin');
-      await callable.call({
-        'action': 'reset_password',
+      await _callUsersManagement('reset_password', {
         'email': email,
       });
 

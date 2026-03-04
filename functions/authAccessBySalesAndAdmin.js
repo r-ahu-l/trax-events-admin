@@ -1,4 +1,5 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { getAuth } from "firebase-admin/auth";
 import { db } from "./admin.js";
 
@@ -96,7 +97,7 @@ async function verifyEmailPasswordWithIdentityToolkit(email, password, apiKey) {
   return payload;
 }
 
-export const loginBySalesAndAdmin = onCall(async (request) => {
+export const loginBySalesAndAdmin = createInternalCallable(async (request) => {
   const email = safeStr(request.data?.email).toLowerCase();
   const password = safeStr(request.data?.password);
   const apiKey = safeStr(request.data?.apiKey);

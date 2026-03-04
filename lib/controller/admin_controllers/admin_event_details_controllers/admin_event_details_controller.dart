@@ -173,12 +173,19 @@ class AdminEventDetailsController {
 
   Future<void> _refreshEventFromServer(String publicEventId) async {
     try {
+      final previousEvent = event.value;
       final next = await _cloudFunctionsService.getEventById(publicEventId);
-      event.value = next;
+      final resolved = await _ensureCoverImageDownloadUrl(
+        nextEvent: next,
+        previousEvent: previousEvent,
+      );
+      event.value = resolved;
 
-      selectedDemographicSetId.value = next.selectedDemographicQuestionSetId;
+      selectedDemographicSetId.value =
+          resolved.selectedDemographicQuestionSetId;
 
-      final nextIds = List<String>.from(next.selectedMenuItemIds ?? const []);
+      final nextIds =
+          List<String>.from(resolved.selectedMenuItemIds ?? const []);
       final prevIds = selectedMenuItemIds.toList();
 
       if (!_sameList(prevIds, nextIds)) {
@@ -189,6 +196,40 @@ class AdminEventDetailsController {
     } catch (e) {
       debugPrint('Event refresh error: $e');
     }
+  }
+
+  Future<Event> _ensureCoverImageDownloadUrl({
+    required Event nextEvent,
+    required Event? previousEvent,
+  }) async {
+    final nextDownloadUrl = nextEvent.coverImageDownloadUrl?.trim() ?? '';
+    if (nextDownloadUrl.isNotEmpty) {
+      return nextEvent;
+    }
+
+    final nextStoragePath = nextEvent.coverImageUrl?.trim() ?? '';
+    if (nextStoragePath.isEmpty) {
+      return nextEvent;
+    }
+
+    final prevStoragePath = previousEvent?.coverImageUrl?.trim() ?? '';
+    final prevDownloadUrl = previousEvent?.coverImageDownloadUrl?.trim() ?? '';
+
+    // Keep the currently loaded URL when the storage path hasn't changed.
+    if (prevStoragePath.isNotEmpty &&
+        prevDownloadUrl.isNotEmpty &&
+        prevStoragePath == nextStoragePath) {
+      nextEvent.coverImageDownloadUrl = prevDownloadUrl;
+      return nextEvent;
+    }
+
+    // If the storage path changed (or URL was never loaded), resolve it again.
+    final refreshedUrl = await _storageServices.loadImageURL(nextStoragePath);
+    if (refreshedUrl != null && refreshedUrl.isNotEmpty) {
+      nextEvent.coverImageDownloadUrl = refreshedUrl;
+    }
+
+    return nextEvent;
   }
 
   bool _sameList(List<String> a, List<String> b) {

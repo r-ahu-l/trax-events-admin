@@ -1,11 +1,10 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import * as logger from "firebase-functions/logger";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import postmark from "postmark";
-
-const POSTMARK_SERVER_TOKEN = defineSecret("POSTMARK_SERVER_TOKEN");
+import { POSTMARK_SERVER_TOKEN } from "./secrets.js";
 
 const FROM_EMAIL = "developer@trax-event.com";
 const FROM_NAME = process.env.FROM_NAME || "Trax Events";
@@ -39,7 +38,7 @@ async function requireSuperAdmin(request) {
   }
 }
 
-export const createSalesPersonAccount = onCall(
+export const createSalesPersonAccount = createInternalCallable(
   { secrets: [POSTMARK_SERVER_TOKEN] },
   async (request) => {
     const { data } = request;
@@ -281,4 +280,3 @@ export const createSalesPersonAccount = onCall(
     }
   }
 );
-

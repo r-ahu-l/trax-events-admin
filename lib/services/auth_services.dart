@@ -33,8 +33,11 @@ class AuthServices {
     try {
       print('Services: Creating admin user');
 
-      final callable = FirebaseFunctions.instance.httpsCallable('signupAdmin');
+      final callable =
+          FirebaseFunctions.instance.httpsCallable('usersBySalesAndAdmin');
       final result = await callable.call({
+        'type': 'other',
+        'operation': 'signup_admin',
         'email': email,
         'password': password,
       });

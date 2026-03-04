@@ -1,5 +1,6 @@
 // functions/assignFreeCredits.js
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "./admin.js";
 
@@ -17,7 +18,7 @@ import { db } from "./admin.js";
  * - paymentId: string - The ID of the created payment record
  * - message: string
  */
-export const assignFreeCredits = onCall(async (request) => {
+export const assignFreeCredits = createInternalCallable(async (request) => {
   // Verify user is authenticated
   if (!request.auth?.uid) {
     throw new HttpsError("unauthenticated", "Sign in required");

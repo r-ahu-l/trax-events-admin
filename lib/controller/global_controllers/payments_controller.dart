@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:trax_admin_portal/models/payment.dart';
 
 /// Global controller for managing payments/transactions across organisations.
-/// 
+///
 /// This controller fetches payment data from the cloud function and stores
 /// them in a map organized by organisationId for easy lookup.
 class PaymentsController extends GetxController {
@@ -50,10 +50,12 @@ class PaymentsController extends GetxController {
       print(
           'PaymentsController: Loading payments for ${_organisationIds.length} organisations');
 
-      final callable = FirebaseFunctions.instance
-          .httpsCallable('getOrganisationPayments');
+      final callable =
+          FirebaseFunctions.instance.httpsCallable('paymentsBySalesAndAdmin');
 
       final result = await callable.call(<String, dynamic>{
+        'type': 'select',
+        'operation': 'organisation_payments',
         'organisationIds': _organisationIds,
       });
 
@@ -85,7 +87,8 @@ class PaymentsController extends GetxController {
       isInitialized.value = true;
       isLoading.value = false;
     } on FirebaseFunctionsException catch (e) {
-      print('PaymentsController: Firebase Functions Error: ${e.code} - ${e.message}');
+      print(
+          'PaymentsController: Firebase Functions Error: ${e.code} - ${e.message}');
       errorMessage.value = e.message ?? 'Failed to load payments';
       isLoading.value = false;
       isInitialized.value = true;

@@ -1,4 +1,5 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
@@ -15,7 +16,7 @@ import * as logger from "firebase-functions/logger";
  * - message: Success message
  * - salesPersonId: The disabled user ID
  */
-export const disableSalesPersonAccount = onCall(async (request) => {
+export const disableSalesPersonAccount = createInternalCallable(async (request) => {
   const { auth, data } = request;
 
   // Security: Only super admins can disable sales person accounts

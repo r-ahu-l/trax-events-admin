@@ -1,5 +1,6 @@
 // functions/getOrganisationPayments.js
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { db } from "./admin.js";
 
 /**
@@ -11,7 +12,7 @@ import { db } from "./admin.js";
  * Returns:
  * - payments: Map of organisationId to array of payment documents
  */
-export const getOrganisationPayments = onCall(async (request) => {
+export const getOrganisationPayments = createInternalCallable(async (request) => {
   // Verify user is authenticated
   if (!request.auth?.uid) {
     throw new HttpsError("unauthenticated", "Sign in required");

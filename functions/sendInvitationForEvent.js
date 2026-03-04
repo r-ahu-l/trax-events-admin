@@ -1,8 +1,8 @@
 // functions/sendInvitationForEvent.js
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
 import { Timestamp } from "firebase-admin/firestore";
 import { db } from "./admin.js";
+import { POSTMARK_SERVER_TOKEN } from "./secrets.js";
 
 import postmark from "postmark";
 import { randomBytes } from "crypto";
@@ -10,9 +10,6 @@ import { randomBytes } from "crypto";
 // ✅ ESM-safe firebase-admin init
 // if (!getApps().length) initializeApp();
 // const db = getFirestore();
-
-// Secret
-const POSTMARK_SERVER_TOKEN = defineSecret("POSTMARK_SERVER_TOKEN");
 
 // Config
 const FROM_EMAIL = "developer@trax-event.com";

@@ -25,6 +25,135 @@ class _FunctionDocSnapshotAdapter {
   Map<String, dynamic> data() => _data;
 }
 
+class _FunctionRoute {
+  final String callableName;
+  final String type;
+  final String operation;
+
+  const _FunctionRoute(this.callableName, this.type, this.operation);
+}
+
+const Map<String, _FunctionRoute> _legacyFunctionRoutes = {
+  'saveCompanyInfo': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'edit', 'save_company_info'),
+  'checkOrganisationInfo': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'select', 'check_organisation_info'),
+  'attachUserToExistingOrganisation': _FunctionRoute(
+      'organisationsBySalesAndAdmin',
+      'other',
+      'attach_user_to_existing_organisation'),
+  'getOrganisationBySalesAndAdmin':
+      _FunctionRoute('organisationsBySalesAndAdmin', 'select', 'one'),
+  'getAllOrganisationsBySalesAndAdmin':
+      _FunctionRoute('organisationsBySalesAndAdmin', 'select', 'all'),
+  'updateOrganisationBySalesAndAdmin':
+      _FunctionRoute('organisationsBySalesAndAdmin', 'edit', 'update'),
+  'getCompaniesWithEventCountsBySalesAndAdmin': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'select', 'companies_with_event_counts'),
+  'getCompanySummaryBySalesAndAdmin': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'select', 'company_summary'),
+  'assignSalesPersonToCompanyBySalesAndAdmin': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'edit', 'assign_sales_person'),
+  'removeSalesPersonFromCompanyBySalesAndAdmin': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'edit', 'remove_sales_person'),
+  'getDashboardMetricsBySalesAndAdmin': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'select', 'dashboard_metrics'),
+  'getAllEventsBySalesAndAdmin':
+      _FunctionRoute('eventsBySalesAndAdmin', 'select', 'all'),
+  'getEventByIdBySalesAndAdmin':
+      _FunctionRoute('eventsBySalesAndAdmin', 'select', 'one'),
+  'updateEventBySalesAndAdmin':
+      _FunctionRoute('eventsBySalesAndAdmin', 'edit', 'update'),
+  'deleteEventBySalesAndAdmin':
+      _FunctionRoute('eventsBySalesAndAdmin', 'delete', 'one'),
+  'updateEventFieldsBySalesAndAdmin':
+      _FunctionRoute('eventsBySalesAndAdmin', 'edit', 'fields'),
+  'updateEventStatusBySalesAndAdmin':
+      _FunctionRoute('eventsBySalesAndAdmin', 'edit', 'status'),
+  'chooseDemographicSetForEventBySalesAndAdmin': _FunctionRoute(
+      'eventsBySalesAndAdmin', 'other', 'choose_demographic_set'),
+  'getVenuesBySalesAndAdmin':
+      _FunctionRoute('venuesBySalesAndAdmin', 'select', 'all'),
+  'getVenueByIdBySalesAndAdmin':
+      _FunctionRoute('venuesBySalesAndAdmin', 'select', 'one'),
+  'updateVenueBySalesAndAdmin':
+      _FunctionRoute('venuesBySalesAndAdmin', 'edit', 'update'),
+  'deleteVenueBySalesAndAdmin':
+      _FunctionRoute('venuesBySalesAndAdmin', 'delete', 'one'),
+  'saveGuestBySalesAndAdmin':
+      _FunctionRoute('guestsBySalesAndAdmin', 'edit', 'create'),
+  'updateGuestBySalesAndAdmin':
+      _FunctionRoute('guestsBySalesAndAdmin', 'edit', 'update'),
+  'deleteGuestBySalesAndAdmin':
+      _FunctionRoute('guestsBySalesAndAdmin', 'delete', 'one'),
+  'getGuestsByEventBySalesAndAdmin':
+      _FunctionRoute('guestsBySalesAndAdmin', 'select', 'by_event'),
+  'getGuestByIdBySalesAndAdmin':
+      _FunctionRoute('guestsBySalesAndAdmin', 'select', 'one'),
+  'markGuestsInvitedBySalesAndAdmin':
+      _FunctionRoute('guestsBySalesAndAdmin', 'edit', 'mark_invited'),
+  'getMenusBySalesAndAdmin':
+      _FunctionRoute('menusBySalesAndAdmin', 'select', 'menus'),
+  'createMenuBySalesAndAdmin':
+      _FunctionRoute('menusBySalesAndAdmin', 'edit', 'create_menu'),
+  'updateMenuFieldsBySalesAndAdmin':
+      _FunctionRoute('menusBySalesAndAdmin', 'edit', 'update_menu_fields'),
+  'deleteMenuAndItemsBySalesAndAdmin':
+      _FunctionRoute('menusBySalesAndAdmin', 'delete', 'menu_and_items'),
+  'getMenuItemsForMenuBySalesAndAdmin':
+      _FunctionRoute('menusBySalesAndAdmin', 'select', 'menu_items_for_menu'),
+  'getMenuItemByIdBySalesAndAdmin':
+      _FunctionRoute('menusBySalesAndAdmin', 'select', 'menu_item'),
+  'getMenuItemsByIdsBySalesAndAdmin':
+      _FunctionRoute('menusBySalesAndAdmin', 'select', 'menu_items_by_ids'),
+  'getDemographicQuestionSetsBySalesAndAdmin':
+      _FunctionRoute('demographicQuestionSetsBySalesAndAdmin', 'select', 'all'),
+  'getCurrentUserProfileBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'select', 'current_profile'),
+  'ensureCurrentUserProfileBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'other', 'ensure_current_profile'),
+  'loginBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'other', 'login'),
+  'checkSalesPersonRefCodeExistsBySalesAndAdmin': _FunctionRoute(
+      'usersBySalesAndAdmin', 'select', 'check_sales_ref_code_exists'),
+  'getAllSalesPeopleBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'select', 'sales_people'),
+  'getSalesPersonByIdBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'select', 'sales_person_by_id'),
+  'getSalesPersonByEmailBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'select', 'sales_person_by_email'),
+  'updateSalesPersonBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'edit', 'update_sales_person'),
+  'restoreSalesPersonBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'edit', 'restore_sales_person'),
+  'permanentlyDeleteSalesPersonBySalesAndAdmin': _FunctionRoute(
+      'usersBySalesAndAdmin', 'delete', 'permanently_delete_sales_person'),
+  'getAllSuperAdminsBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'select', 'super_admins'),
+  'getSuperAdminByIdBySalesAndAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'select', 'super_admin_by_id'),
+  'createSalesPersonAccount': _FunctionRoute(
+      'usersBySalesAndAdmin', 'other', 'create_sales_person_account'),
+  'disableSalesPersonAccount': _FunctionRoute(
+      'usersBySalesAndAdmin', 'other', 'disable_sales_person_account'),
+  'manageSuperAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'other', 'manage_super_admin'),
+  'signupAdmin':
+      _FunctionRoute('usersBySalesAndAdmin', 'other', 'signup_admin'),
+  'uploadStorageObjectBySalesAndAdmin':
+      _FunctionRoute('storageBySalesAndAdmin', 'upload', 'object'),
+  'getStorageDownloadUrlBySalesAndAdmin':
+      _FunctionRoute('storageBySalesAndAdmin', 'select', 'download_url'),
+  'getStorageDownloadUrlsBySalesAndAdmin':
+      _FunctionRoute('storageBySalesAndAdmin', 'select', 'download_urls'),
+  'deleteStorageObjectBySalesAndAdmin':
+      _FunctionRoute('storageBySalesAndAdmin', 'delete', 'object'),
+  'getOrganisationPayments': _FunctionRoute(
+      'paymentsBySalesAndAdmin', 'select', 'organisation_payments'),
+  'assignFreeCredits':
+      _FunctionRoute('paymentsBySalesAndAdmin', 'edit', 'assign_free_credits'),
+};
+
 class CloudFunctionsService extends GetxService {
   late final FirebaseFunctions _functions;
 
@@ -37,11 +166,13 @@ class CloudFunctionsService extends GetxService {
   /// Saves organisation data through the cloud function
   /// The cloud function will assign organisationId and handle server-side validation
   Future<Organisation> saveCompanyInfo(Organisation organisation) async {
-    final callable = _functions.httpsCallable('saveCompanyInfo');
     final data = organisation.toJson();
     print('Calling saveCompanyInfo cloud function with data: $data');
-    final result = await callable.call(data);
-    final response = result.data as Map<String, dynamic>;
+    final response = await _callMapFunction(
+      'saveCompanyInfo',
+      data,
+      timeout: const Duration(seconds: 30),
+    );
     print('Cloud function response: $response');
 
     // You already parse this into Organisation
@@ -51,11 +182,13 @@ class CloudFunctionsService extends GetxService {
   }
 
   Future<void> attachUserToExistingOrganisation(String organisationId) async {
-    final callable =
-        _functions.httpsCallable('attachUserToExistingOrganisation');
-    await callable.call({
-      'organisationId': organisationId,
-    });
+    await _callMapFunction(
+      'attachUserToExistingOrganisation',
+      {
+        'organisationId': organisationId,
+      },
+      timeout: const Duration(seconds: 30),
+    );
   }
 
   /// Checks if organisation info already exists for the current user
@@ -71,19 +204,18 @@ class CloudFunctionsService extends GetxService {
       print(
           'Checking if organisation info exists for user: ${currentUser.uid}');
 
-      // Call the cloud function
-      final callable = _functions.httpsCallable('checkOrganisationInfo');
-      final result = await callable.call();
+      final responseData = await _callMapFunction(
+        'checkOrganisationInfo',
+        const <String, dynamic>{},
+        timeout: const Duration(seconds: 30),
+      );
 
-      print('Check organisation response: ${result.data}');
+      print('Check organisation response: $responseData');
 
-      // Parse the response
-      if (result.data == null) {
+      if (responseData.isEmpty) {
         throw Exception('Cloud function returned null data');
       }
 
-      // The cloud function returns an object with hasOrganisation, organisationId, and role
-      final responseData = Map<String, dynamic>.from(result.data);
       final response = OrganisationCheckResponse.fromJson(responseData);
 
       print('Organisation check response: $response');
@@ -121,16 +253,26 @@ class CloudFunctionsService extends GetxService {
     Map<String, dynamic> payload, {
     Duration? timeout,
   }) async {
+    final route = _legacyFunctionRoutes[name];
+    final callableName = route?.callableName ?? name;
+    final routedPayload = route == null
+        ? Map<String, dynamic>.from(payload)
+        : <String, dynamic>{
+            'type': route.type,
+            'operation': route.operation,
+            ...payload,
+          };
+
     final callable = timeout == null
-        ? _functions.httpsCallable(name)
+        ? _functions.httpsCallable(callableName)
         : _functions.httpsCallable(
-            name,
+            callableName,
             options: HttpsCallableOptions(timeout: timeout),
           );
 
-    final result = await callable.call(payload);
+    final result = await callable.call(routedPayload);
     if (result.data is! Map) {
-      throw Exception('Cloud function $name returned invalid response');
+      throw Exception('Cloud function $callableName returned invalid response');
     }
     return Map<String, dynamic>.from(result.data as Map);
   }
@@ -1036,20 +1178,17 @@ class CloudFunctionsService extends GetxService {
     String? note,
   }) async {
     try {
-      final callable = _functions.httpsCallable(
+      final data = await _callMapFunction(
         'assignFreeCredits',
-        options: HttpsCallableOptions(timeout: const Duration(seconds: 30)),
+        <String, dynamic>{
+          'organisationId': organisationId.trim(),
+          'events': events,
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        },
+        timeout: const Duration(seconds: 30),
       );
 
-      final result = await callable.call(<String, dynamic>{
-        'organisationId': organisationId.trim(),
-        'events': events,
-        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      });
-
-      final data = result.data;
-      if (data is Map) return Map<String, dynamic>.from(data);
-      return {'success': true, 'data': data};
+      return data;
     } on FirebaseFunctionsException catch (e) {
       print('Firebase Functions Error: ${e.code} - ${e.message}');
       print('Details: ${e.details}');
@@ -1078,18 +1217,15 @@ class CloudFunctionsService extends GetxService {
     required List<String> organisationIds,
   }) async {
     try {
-      final callable = _functions.httpsCallable(
+      final data = await _callMapFunction(
         'getOrganisationPayments',
-        options: HttpsCallableOptions(timeout: const Duration(seconds: 60)),
+        <String, dynamic>{
+          'organisationIds': organisationIds,
+        },
+        timeout: const Duration(seconds: 60),
       );
 
-      final result = await callable.call(<String, dynamic>{
-        'organisationIds': organisationIds,
-      });
-
-      final data = result.data;
-      if (data is Map) return Map<String, dynamic>.from(data);
-      return {'success': true, 'payments': {}};
+      return data;
     } on FirebaseFunctionsException catch (e) {
       print('Firebase Functions Error: ${e.code} - ${e.message}');
       print('Details: ${e.details}');
@@ -1251,9 +1387,14 @@ class CloudFunctionsService extends GetxService {
     required String action,
   }) async {
     try {
-      final callable = _functions.httpsCallable('toggleBlockStatus');
+      final isEvent = targetType.toLowerCase() == 'event';
+      final callable = isEvent
+          ? _functions.httpsCallable('eventsBySalesAndAdmin')
+          : _functions.httpsCallable('organisationsBySalesAndAdmin');
 
       final result = await callable.call(<String, dynamic>{
+        'type': 'edit',
+        'operation': 'block_status',
         'targetType': targetType,
         'targetId': targetId,
         'action': action,

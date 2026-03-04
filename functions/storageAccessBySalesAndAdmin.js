@@ -1,4 +1,5 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { getStorage } from "firebase-admin/storage";
 import { db } from "./admin.js";
 
@@ -164,7 +165,7 @@ function decodeBytesBase64(rawBytesBase64) {
   return bytes;
 }
 
-export const uploadStorageObjectBySalesAndAdmin = onCall(async (request) => {
+export const uploadStorageObjectBySalesAndAdmin = createInternalCallable(async (request) => {
   await requireSalesAndAdminUserByPortalContext(request);
 
   const path = normalizeStoragePath(request.data?.path);
@@ -190,14 +191,14 @@ export const uploadStorageObjectBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const getStorageDownloadUrlBySalesAndAdmin = onCall(async (request) => {
+export const getStorageDownloadUrlBySalesAndAdmin = createInternalCallable(async (request) => {
   await requireSalesAndAdminUserByPortalContext(request);
   const path = safeStr(request.data?.path);
   const result = await getSignedReadUrlForPath(path);
   return result;
 });
 
-export const getStorageDownloadUrlsBySalesAndAdmin = onCall(async (request) => {
+export const getStorageDownloadUrlsBySalesAndAdmin = createInternalCallable(async (request) => {
   await requireSalesAndAdminUserByPortalContext(request);
 
   const rawPaths = Array.isArray(request.data?.paths) ? request.data.paths : [];
@@ -233,7 +234,7 @@ export const getStorageDownloadUrlsBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const deleteStorageObjectBySalesAndAdmin = onCall(async (request) => {
+export const deleteStorageObjectBySalesAndAdmin = createInternalCallable(async (request) => {
   await requireSalesAndAdminUserByPortalContext(request);
 
   const path = normalizeStoragePath(request.data?.path);

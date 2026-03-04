@@ -1,5 +1,6 @@
 // functions/saveCompanyInfo.js
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import * as logger from "firebase-functions/logger";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { v4 as uuidv4 } from "uuid";
@@ -7,7 +8,7 @@ import { validateCompanyInfo } from "./validators/organisationValidator.js";
 
 const db = getFirestore();
 
-export const saveCompanyInfo = onCall(async (request) => {
+export const saveCompanyInfo = createInternalCallable(async (request) => {
   try {
     // 1️⃣ Auth check
     if (!request.auth || !request.auth.uid) {

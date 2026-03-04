@@ -1,5 +1,6 @@
 // functions/signupAdmin.js
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { getAuth } from "firebase-admin/auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "./admin.js";
@@ -15,7 +16,7 @@ const auth = getAuth();
  * Callable function used by the Flutter client to sign up a new admin user.
  * Expected payload: { email: string, password: string }
  */
-export const signupAdmin = onCall(async (request) => {
+export const signupAdmin = createInternalCallable(async (request) => {
   const data = request.data || {};
 
   const email = (data.email || "").toString().trim();

@@ -1,4 +1,5 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "./admin.js";
@@ -494,7 +495,7 @@ async function generateUniqueBatchId() {
   );
 }
 
-export const getOrganisationBySalesAndAdmin = onCall(async (request) => {
+export const getOrganisationBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const organisationId = safeStr(request.data?.organisationId);
   if (!organisationId) {
@@ -519,7 +520,7 @@ export const getOrganisationBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const getAllOrganisationsBySalesAndAdmin = onCall(async (request) => {
+export const getAllOrganisationsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
 
   // Super admins and sales people can see all organisations.
@@ -556,7 +557,7 @@ export const getAllOrganisationsBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const updateOrganisationBySalesAndAdmin = onCall(async (request) => {
+export const updateOrganisationBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const incoming = request.data?.organisation;
   if (!incoming || typeof incoming !== "object") {
@@ -594,7 +595,7 @@ export const updateOrganisationBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const getAllEventsBySalesAndAdmin = onCall(async (request) => {
+export const getAllEventsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const organisationId = safeStr(request.data?.organisationId);
   if (!organisationId) {
@@ -618,7 +619,7 @@ export const getAllEventsBySalesAndAdmin = onCall(async (request) => {
   return { events };
 });
 
-export const getEventByIdBySalesAndAdmin = onCall(async (request) => {
+export const getEventByIdBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const eventId = safeStr(request.data?.eventId);
   if (!eventId) {
@@ -641,7 +642,7 @@ export const getEventByIdBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const updateEventBySalesAndAdmin = onCall(async (request) => {
+export const updateEventBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const eventPayload = request.data?.event;
   if (!eventPayload || typeof eventPayload !== "object") {
@@ -673,7 +674,7 @@ export const updateEventBySalesAndAdmin = onCall(async (request) => {
   return { ok: true };
 });
 
-export const deleteEventBySalesAndAdmin = onCall(async (request) => {
+export const deleteEventBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const eventId = safeStr(request.data?.eventId);
   if (!eventId) {
@@ -692,7 +693,7 @@ export const deleteEventBySalesAndAdmin = onCall(async (request) => {
   return { ok: true };
 });
 
-export const updateEventFieldsBySalesAndAdmin = onCall(async (request) => {
+export const updateEventFieldsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const eventId = safeStr(request.data?.eventId);
   const fields = request.data?.fields;
@@ -730,7 +731,7 @@ export const updateEventFieldsBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const updateEventStatusBySalesAndAdmin = onCall(async (request) => {
+export const updateEventStatusBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const eventId = safeStr(request.data?.eventId);
   const status = safeStr(request.data?.status);
@@ -754,7 +755,7 @@ export const updateEventStatusBySalesAndAdmin = onCall(async (request) => {
   return { ok: true };
 });
 
-export const chooseDemographicSetForEventBySalesAndAdmin = onCall(
+export const chooseDemographicSetForEventBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const ctx = await requireSalesAndAdminUser(request);
     const eventId = safeStr(request.data?.eventId);
@@ -790,7 +791,7 @@ export const chooseDemographicSetForEventBySalesAndAdmin = onCall(
   }
 );
 
-export const getVenuesBySalesAndAdmin = onCall(async (request) => {
+export const getVenuesBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const organisationId = safeStr(request.data?.organisationId);
   if (!organisationId) {
@@ -818,7 +819,7 @@ export const getVenuesBySalesAndAdmin = onCall(async (request) => {
   return { venues };
 });
 
-export const getVenueByIdBySalesAndAdmin = onCall(async (request) => {
+export const getVenueByIdBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const venueId = safeStr(request.data?.venueId);
   if (!venueId) {
@@ -842,7 +843,7 @@ export const getVenueByIdBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const updateVenueBySalesAndAdmin = onCall(async (request) => {
+export const updateVenueBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const venuePayload = request.data?.venue;
   if (!venuePayload || typeof venuePayload !== "object") {
@@ -882,7 +883,7 @@ export const updateVenueBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const deleteVenueBySalesAndAdmin = onCall(async (request) => {
+export const deleteVenueBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const venueId = safeStr(request.data?.venueId);
   if (!venueId) {
@@ -905,7 +906,7 @@ export const deleteVenueBySalesAndAdmin = onCall(async (request) => {
   return { ok: true };
 });
 
-export const saveGuestBySalesAndAdmin = onCall(async (request) => {
+export const saveGuestBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const guestPayload = request.data?.guest;
   if (!guestPayload || typeof guestPayload !== "object") {
@@ -954,7 +955,7 @@ export const saveGuestBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const updateGuestBySalesAndAdmin = onCall(async (request) => {
+export const updateGuestBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const guestPayload = request.data?.guest;
   if (!guestPayload || typeof guestPayload !== "object") {
@@ -993,7 +994,7 @@ export const updateGuestBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const deleteGuestBySalesAndAdmin = onCall(async (request) => {
+export const deleteGuestBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const guestId = safeStr(request.data?.guestId);
   if (!guestId) {
@@ -1011,7 +1012,7 @@ export const deleteGuestBySalesAndAdmin = onCall(async (request) => {
   return { ok: true };
 });
 
-export const getCurrentUserProfileBySalesAndAdmin = onCall(async (request) => {
+export const getCurrentUserProfileBySalesAndAdmin = createInternalCallable(async (request) => {
   const uid = requireAuthenticatedUid(request);
   const authEmail = safeStr(request.auth?.token?.email);
   const profileDoc = await findUserDocByUidOrEmail(uid, authEmail);
@@ -1027,7 +1028,7 @@ export const getCurrentUserProfileBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const ensureCurrentUserProfileBySalesAndAdmin = onCall(
+export const ensureCurrentUserProfileBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const uid = requireAuthenticatedUid(request);
     const inputEmail = safeStr(request.data?.email || request.auth?.token?.email);
@@ -1070,7 +1071,7 @@ export const ensureCurrentUserProfileBySalesAndAdmin = onCall(
   }
 );
 
-export const getMenusBySalesAndAdmin = onCall(async (request) => {
+export const getMenusBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const requestedOrganisationId = safeStr(request.data?.organisationId);
 
@@ -1096,7 +1097,7 @@ export const getMenusBySalesAndAdmin = onCall(async (request) => {
   return { menus };
 });
 
-export const createMenuBySalesAndAdmin = onCall(async (request) => {
+export const createMenuBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const menuPayload = request.data?.menu;
   if (!menuPayload || typeof menuPayload !== "object") {
@@ -1144,7 +1145,7 @@ export const createMenuBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const updateMenuFieldsBySalesAndAdmin = onCall(async (request) => {
+export const updateMenuFieldsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const menuId = safeStr(request.data?.menuId);
   const fields = request.data?.fields;
@@ -1178,7 +1179,7 @@ export const updateMenuFieldsBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const deleteMenuAndItemsBySalesAndAdmin = onCall(async (request) => {
+export const deleteMenuAndItemsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const menuId = safeStr(request.data?.menuId);
   if (!menuId) {
@@ -1209,7 +1210,7 @@ export const deleteMenuAndItemsBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const getMenuItemsForMenuBySalesAndAdmin = onCall(async (request) => {
+export const getMenuItemsForMenuBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const menuId = safeStr(request.data?.menuId);
   if (!menuId) {
@@ -1240,7 +1241,7 @@ export const getMenuItemsForMenuBySalesAndAdmin = onCall(async (request) => {
   return { menuItems };
 });
 
-export const getMenuItemByIdBySalesAndAdmin = onCall(async (request) => {
+export const getMenuItemByIdBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const menuItemId = safeStr(request.data?.menuItemId);
   if (!menuItemId) {
@@ -1261,7 +1262,7 @@ export const getMenuItemByIdBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const getMenuItemsByIdsBySalesAndAdmin = onCall(async (request) => {
+export const getMenuItemsByIdsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const requested = Array.isArray(request.data?.menuItemIds)
     ? request.data.menuItemIds
@@ -1297,7 +1298,7 @@ export const getMenuItemsByIdsBySalesAndAdmin = onCall(async (request) => {
   return { menuItems };
 });
 
-export const getDemographicQuestionSetsBySalesAndAdmin = onCall(
+export const getDemographicQuestionSetsBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const ctx = await requireSalesAndAdminUser(request);
     const organisationId = safeStr(request.data?.organisationId);
@@ -1334,7 +1335,7 @@ export const getDemographicQuestionSetsBySalesAndAdmin = onCall(
   }
 );
 
-export const getGuestsByEventBySalesAndAdmin = onCall(async (request) => {
+export const getGuestsByEventBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const eventId = safeStr(request.data?.eventId);
   if (!eventId) {
@@ -1364,7 +1365,7 @@ export const getGuestsByEventBySalesAndAdmin = onCall(async (request) => {
   return { guests };
 });
 
-export const getGuestByIdBySalesAndAdmin = onCall(async (request) => {
+export const getGuestByIdBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const guestId = safeStr(request.data?.guestId);
   if (!guestId) {
@@ -1384,7 +1385,7 @@ export const getGuestByIdBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const markGuestsInvitedBySalesAndAdmin = onCall(async (request) => {
+export const markGuestsInvitedBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   const requestedGuestIds = Array.isArray(request.data?.guestIds)
     ? request.data.guestIds
@@ -1427,7 +1428,7 @@ export const markGuestsInvitedBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const checkSalesPersonRefCodeExistsBySalesAndAdmin = onCall(
+export const checkSalesPersonRefCodeExistsBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const ctx = await requireSalesAndAdminUser(request);
     assertSuperAdminAccess(ctx);
@@ -1448,7 +1449,7 @@ export const checkSalesPersonRefCodeExistsBySalesAndAdmin = onCall(
   }
 );
 
-export const getAllSalesPeopleBySalesAndAdmin = onCall(async (request) => {
+export const getAllSalesPeopleBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   assertSuperAdminAccess(ctx);
 
@@ -1465,7 +1466,7 @@ export const getAllSalesPeopleBySalesAndAdmin = onCall(async (request) => {
   return { salesPeople };
 });
 
-export const getSalesPersonByIdBySalesAndAdmin = onCall(async (request) => {
+export const getSalesPersonByIdBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   assertSuperAdminAccess(ctx);
 
@@ -1486,7 +1487,7 @@ export const getSalesPersonByIdBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const getSalesPersonByEmailBySalesAndAdmin = onCall(async (request) => {
+export const getSalesPersonByEmailBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   assertSuperAdminAccess(ctx);
 
@@ -1520,7 +1521,7 @@ export const getSalesPersonByEmailBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const updateSalesPersonBySalesAndAdmin = onCall(async (request) => {
+export const updateSalesPersonBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   assertSuperAdminAccess(ctx);
 
@@ -1591,7 +1592,7 @@ export const updateSalesPersonBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const restoreSalesPersonBySalesAndAdmin = onCall(async (request) => {
+export const restoreSalesPersonBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
   assertSuperAdminAccess(ctx);
 
@@ -1618,7 +1619,7 @@ export const restoreSalesPersonBySalesAndAdmin = onCall(async (request) => {
   return { ok: true };
 });
 
-export const permanentlyDeleteSalesPersonBySalesAndAdmin = onCall(
+export const permanentlyDeleteSalesPersonBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const ctx = await requireSalesAndAdminUser(request);
     assertSuperAdminAccess(ctx);
@@ -1646,7 +1647,7 @@ export const permanentlyDeleteSalesPersonBySalesAndAdmin = onCall(
   }
 );
 
-export const getCompaniesWithEventCountsBySalesAndAdmin = onCall(
+export const getCompaniesWithEventCountsBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const ctx = await requireSalesAndAdminUserByPortalContext(request);
     const scopedSalesPersonId = await resolveSalesPersonScopeId(
@@ -1737,7 +1738,7 @@ export const getCompaniesWithEventCountsBySalesAndAdmin = onCall(
   }
 );
 
-export const getCompanySummaryBySalesAndAdmin = onCall(async (request) => {
+export const getCompanySummaryBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUserByPortalContext(request);
   const organisationId = safeStr(request.data?.organisationId);
 
@@ -1789,7 +1790,7 @@ export const getCompanySummaryBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const assignSalesPersonToCompanyBySalesAndAdmin = onCall(
+export const assignSalesPersonToCompanyBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const ctx = await requireSalesAndAdminUserByPortalContext(request);
     assertSuperAdminAccess(ctx);
@@ -1833,7 +1834,7 @@ export const assignSalesPersonToCompanyBySalesAndAdmin = onCall(
   }
 );
 
-export const removeSalesPersonFromCompanyBySalesAndAdmin = onCall(
+export const removeSalesPersonFromCompanyBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const ctx = await requireSalesAndAdminUserByPortalContext(request);
     assertSuperAdminAccess(ctx);
@@ -1857,7 +1858,7 @@ export const removeSalesPersonFromCompanyBySalesAndAdmin = onCall(
   }
 );
 
-export const getDashboardMetricsBySalesAndAdmin = onCall(async (request) => {
+export const getDashboardMetricsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUserByPortalContext(request);
   const scopedSalesPersonId = await resolveSalesPersonScopeId(
     ctx,
@@ -1937,7 +1938,7 @@ export const getDashboardMetricsBySalesAndAdmin = onCall(async (request) => {
   };
 });
 
-export const getAllSuperAdminsBySalesAndAdmin = onCall(async (request) => {
+export const getAllSuperAdminsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUserByPortalContext(request);
   assertSuperAdminAccess(ctx);
 
@@ -1965,7 +1966,7 @@ export const getAllSuperAdminsBySalesAndAdmin = onCall(async (request) => {
   return { superAdmins };
 });
 
-export const getSuperAdminByIdBySalesAndAdmin = onCall(async (request) => {
+export const getSuperAdminByIdBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUserByPortalContext(request);
   assertSuperAdminAccess(ctx);
 

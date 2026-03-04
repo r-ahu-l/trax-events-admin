@@ -1,5 +1,6 @@
 // functions/checkOrganisationInfo.js
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import * as logger from "firebase-functions/logger";
 import { db } from "./admin.js";
 
@@ -14,7 +15,7 @@ import { db } from "./admin.js";
  *    role: string | null
  *  }
  */
-export const checkOrganisationInfo = onCall(async (request) => {
+export const checkOrganisationInfo = createInternalCallable(async (request) => {
   try {
     // Must be authenticated
     if (!request.auth || !request.auth.uid) {

@@ -16,14 +16,85 @@ import 'package:uuid/uuid.dart';
 class SalesPeopleManagementServices {
   final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
+  Map<String, String>? _routeLegacyFunction(String name) {
+    switch (name) {
+      case 'checkSalesPersonRefCodeExistsBySalesAndAdmin':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'select',
+          'operation': 'check_sales_ref_code_exists',
+        };
+      case 'getAllSalesPeopleBySalesAndAdmin':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'select',
+          'operation': 'sales_people',
+        };
+      case 'getSalesPersonByIdBySalesAndAdmin':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'select',
+          'operation': 'sales_person_by_id',
+        };
+      case 'getSalesPersonByEmailBySalesAndAdmin':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'select',
+          'operation': 'sales_person_by_email',
+        };
+      case 'updateSalesPersonBySalesAndAdmin':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'edit',
+          'operation': 'update_sales_person',
+        };
+      case 'restoreSalesPersonBySalesAndAdmin':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'edit',
+          'operation': 'restore_sales_person',
+        };
+      case 'permanentlyDeleteSalesPersonBySalesAndAdmin':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'delete',
+          'operation': 'permanently_delete_sales_person',
+        };
+      case 'createSalesPersonAccount':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'other',
+          'operation': 'create_sales_person_account',
+        };
+      case 'disableSalesPersonAccount':
+        return {
+          'callable': 'usersBySalesAndAdmin',
+          'type': 'other',
+          'operation': 'disable_sales_person_account',
+        };
+      default:
+        return null;
+    }
+  }
+
   Future<Map<String, dynamic>> _callMapFunction(
     String name,
     Map<String, dynamic> payload,
   ) async {
-    final callable = _functions.httpsCallable(name);
-    final result = await callable.call(payload);
+    final route = _routeLegacyFunction(name);
+    final callableName = route?['callable'] ?? name;
+    final routedPayload = route == null
+        ? Map<String, dynamic>.from(payload)
+        : <String, dynamic>{
+            'type': route['type'],
+            'operation': route['operation'],
+            ...payload,
+          };
+
+    final callable = _functions.httpsCallable(callableName);
+    final result = await callable.call(routedPayload);
     if (result.data is! Map) {
-      throw Exception('Cloud function $name returned invalid response');
+      throw Exception('Cloud function $callableName returned invalid response');
     }
     return Map<String, dynamic>.from(result.data as Map);
   }
@@ -138,8 +209,7 @@ class SalesPeopleManagementServices {
       // - Create Firestore document
       // - Send password reset email
       try {
-        final callable = _functions.httpsCallable('createSalesPersonAccount');
-        final result = await callable.call({
+        final result = await _callMapFunction('createSalesPersonAccount', {
           'email': toCreate.email,
           'name': toCreate.name,
           'salesPersonId': userId,
@@ -150,7 +220,7 @@ class SalesPeopleManagementServices {
           'country': toCreate.country,
         });
 
-        print('Cloud function response: ${result.data}');
+        print('Cloud function response: $result');
         print('Sales person created successfully via cloud function');
       } on FirebaseFunctionsException catch (e) {
         print('Error from cloud function: ${e.message}');
@@ -297,12 +367,11 @@ class SalesPeopleManagementServices {
   Future<void> deleteSalesPerson(String salesPersonId) async {
     try {
       // Call cloud function to disable both Auth and Firestore
-      final callable = _functions.httpsCallable('disableSalesPersonAccount');
-      final result = await callable.call({
+      final result = await _callMapFunction('disableSalesPersonAccount', {
         'salesPersonId': salesPersonId,
       });
 
-      print('Sales person disabled successfully: ${result.data}');
+      print('Sales person disabled successfully: $result');
     } on FirebaseFunctionsException catch (e) {
       print('Error from cloud function: ${e.message}');
 
@@ -470,8 +539,7 @@ class SalesPeopleManagementServices {
       }
 
       // Call the same cloud function - it will handle existing users
-      final callable = _functions.httpsCallable('createSalesPersonAccount');
-      final result = await callable.call({
+      final result = await _callMapFunction('createSalesPersonAccount', {
         'email': salesPerson.email,
         'name': salesPerson.name,
         'salesPersonId': salesPerson.userId!,
@@ -483,7 +551,7 @@ class SalesPeopleManagementServices {
         'isResend': true, // Mark this as a resend operation
       });
 
-      print('Password setup email sent: ${result.data}');
+      print('Password setup email sent: $result');
     } on FirebaseFunctionsException catch (e) {
       print('Error sending password setup email: ${e.message}');
       rethrow;

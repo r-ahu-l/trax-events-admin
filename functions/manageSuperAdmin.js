@@ -1,11 +1,10 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
+import { createInternalCallable } from "./internalCallable.js";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { defineSecret } from "firebase-functions/params";
 import * as logger from "firebase-functions/logger";
 import postmark from "postmark";
-
-const POSTMARK_SERVER_TOKEN = defineSecret("POSTMARK_SERVER_TOKEN");
+import { POSTMARK_SERVER_TOKEN } from "./secrets.js";
 const FROM_EMAIL = "developer@trax-event.com";
 const FROM_NAME = "Trax Admin Portal";
 
@@ -368,7 +367,7 @@ async function handleResetPassword(authService, db, data) {
   };
 }
 
-export const manageSuperAdmin = onCall(
+export const manageSuperAdmin = createInternalCallable(
   { secrets: [POSTMARK_SERVER_TOKEN] },
   async (request) => {
     const { auth, data } = request;
@@ -428,5 +427,4 @@ export const manageSuperAdmin = onCall(
     }
   }
 );
-
 
