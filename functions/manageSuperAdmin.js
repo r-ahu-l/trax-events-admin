@@ -1,7 +1,7 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { createInternalCallable } from "./internalCallable.js";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import postmark from "postmark";
 import { POSTMARK_SERVER_TOKEN } from "./secrets.js";
@@ -427,4 +427,3 @@ export const manageSuperAdmin = createInternalCallable(
     }
   }
 );
-
