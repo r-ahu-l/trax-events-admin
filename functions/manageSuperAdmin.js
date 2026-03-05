@@ -7,12 +7,27 @@ import postmark from "postmark";
 import { POSTMARK_SERVER_TOKEN } from "./secrets.js";
 const FROM_EMAIL = "developer@trax-event.com";
 const FROM_NAME = "Trax Admin Portal";
+const ADMIN_PORTAL_URL =
+  process.env.ADMIN_PORTAL_URL ||
+  process.env.SALES_PORTAL_URL ||
+  "https://admin.trax-event.app";
 
 function safeStr(x) {
   return (x ?? "").toString().trim();
 }
 function emailLower(x) {
   return safeStr(x).toLowerCase();
+}
+
+function buildInAppResetLink(firebaseResetLink) {
+  try {
+    const parsed = new URL(firebaseResetLink);
+    const oobCode = safeStr(parsed.searchParams.get("oobCode"));
+    if (!oobCode) return firebaseResetLink;
+    return `${ADMIN_PORTAL_URL}/reset-password?oobCode=${encodeURIComponent(oobCode)}`;
+  } catch (_) {
+    return firebaseResetLink;
+  }
 }
 
 function strictSuperAdminUserDoc({ uid, name, email, createdAt }) {
@@ -118,12 +133,13 @@ async function handleCreate(authService, db, data) {
 
   // 4) Send password setup email
   const resetLink = await authService.generatePasswordResetLink(email);
+  const customResetLink = buildInAppResetLink(resetLink);
 
   const subject = "Welcome to Trax Admin Portal - Set Up Your Password";
   const textBody =
     `Hello ${name},\n\n` +
     `Your Super Admin account has been created. Set your password here:\n\n` +
-    `${resetLink}\n\n` +
+    `${customResetLink}\n\n` +
     `This link will expire in 1 hour.\n\n` +
     `— ${FROM_NAME}`;
 
@@ -133,13 +149,18 @@ async function handleCreate(authService, db, data) {
       <p>Hello ${name},</p>
       <p>Please click the button below to set up your password:</p>
       <p style="margin: 24px 0;">
-        <a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">
+        <a href="${customResetLink}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">
           Set Up Password
         </a>
       </p>
       <p style="color:#6b7280;font-size:14px;">
         If the button doesn't work, copy and paste this link into your browser:<br/>
-        <a href="${resetLink}" style="color:#2563eb;">${resetLink}</a>
+        <a href="${customResetLink}" style="color:#2563eb;">${customResetLink}</a>
+      </p>
+      <p style="margin: 24px 0;">
+        <a href="${ADMIN_PORTAL_URL}" style="display:inline-block;padding:12px 24px;background:#10b981;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">
+          Open Admin Portal
+        </a>
       </p>
       <p style="color:#6b7280;font-size:12px;">
         — ${FROM_NAME}<br/>
@@ -343,6 +364,7 @@ async function handleResetPassword(authService, db, data) {
 
   const name = safeStr(userDoc.data()?.name) || "Admin";
   const resetLink = await authService.generatePasswordResetLink(email);
+  const customResetLink = buildInAppResetLink(resetLink);
 
   const token = (POSTMARK_SERVER_TOKEN.value() || "").trim();
   if (!token) {
@@ -355,8 +377,26 @@ async function handleResetPassword(authService, db, data) {
     From: `${FROM_NAME} <${FROM_EMAIL}>`,
     To: email,
     Subject: "Reset Your Trax Admin Portal Password",
-    TextBody: `Hello ${name},\n\nReset your password here:\n${resetLink}\n\n— ${FROM_NAME}`,
-    HtmlBody: `<p>Hello ${name},</p><p><a href="${resetLink}">Reset Password</a></p>`,
+    TextBody:
+      `Hello ${name},\n\n` +
+      `Reset your password here:\n${customResetLink}\n\n` +
+      `This link will expire in 1 hour.\n\n` +
+      `— ${FROM_NAME}`,
+    HtmlBody: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+        <p>Hello ${name},</p>
+        <p>Please click below to reset your password:</p>
+        <p style="margin: 24px 0;">
+          <a href="${customResetLink}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;">
+            Reset Password
+          </a>
+        </p>
+        <p style="color:#6b7280;font-size:14px;">
+          If the button doesn't work, copy and paste this link into your browser:<br/>
+          <a href="${customResetLink}" style="color:#2563eb;">${customResetLink}</a>
+        </p>
+      </div>
+    `,
   });
 
   return {
