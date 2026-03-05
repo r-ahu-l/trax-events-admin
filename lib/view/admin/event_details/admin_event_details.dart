@@ -187,9 +187,15 @@ class _AdminEventDetailsState extends State<AdminEventDetails> {
             // Only show analytics for events in the user's organization
             Obx(() {
               final authController = Get.find<AuthController>();
+              final isSalesPerson = authController.isSalesPerson;
               final userOrgId = authController.organisationId.value;
               final eventOrgId = controller.event.value?.organisationId;
               final isSuperAdmin = authController.isSuperAdmin;
+
+              // Sales people should not see the analyzer section.
+              if (isSalesPerson) {
+                return const SizedBox.shrink();
+              }
 
               // Show analytics if:
               // 1. User is super admin (can view all events), OR
@@ -3266,6 +3272,7 @@ class EventAnalyzerCard extends StatefulWidget {
 
 class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
   late final CloudFunctionsService _svc;
+  late final AuthController _authController;
   bool _loading = true;
   String? _error;
   Map<String, dynamic>? _data;
@@ -3277,7 +3284,21 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
   void initState() {
     super.initState();
     _svc = Get.find<CloudFunctionsService>();
+    _authController = Get.find<AuthController>();
     _load();
+  }
+
+  String _buildAnalyzerPath(String analyzerSegment) {
+    final basePath = _authController.isSalesPerson
+        ? AppRoute.salesPersonEventDetails.path
+        : AppRoute.superAdminEventDetails.path;
+    final placeholder = _authController.isSalesPerson
+        ? AppRoute.salesPersonEventDetails.placeholder
+        : AppRoute.superAdminEventDetails.placeholder;
+
+    final resolvedBase =
+        basePath.replaceFirst(':${placeholder ?? 'eventId'}', widget.eventId);
+    return '$resolvedBase/$analyzerSegment';
   }
 
   int _toInt(dynamic v) {
@@ -3338,8 +3359,9 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
       if (!mounted) return;
       setState(() => _error = e.toString());
     } finally {
-      if (!mounted) return;
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -3505,9 +3527,7 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
                         : '$demoResponses responses',
                     icon: Icons.assignment_outlined,
                     onTap: () {
-                      context.push(
-                        '/event-details/${widget.eventId}/demographic-analyzer',
-                      );
+                      context.push(_buildAnalyzerPath('demographic-analyzer'));
                     },
                   );
 
@@ -3518,9 +3538,7 @@ class _EventAnalyzerCardState extends State<EventAnalyzerCard> {
                         : '$menuResponses responses',
                     icon: Icons.restaurant_menu,
                     onTap: () {
-                      context.push(
-                        '/event-details/${widget.eventId}/menu-analyzer',
-                      );
+                      context.push(_buildAnalyzerPath('menu-analyzer'));
                     },
                   );
 

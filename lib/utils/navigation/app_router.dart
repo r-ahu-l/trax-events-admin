@@ -16,6 +16,7 @@ import 'package:trax_admin_portal/utils/navigation/app_routes.dart';
 import 'package:trax_admin_portal/utils/navigation/custom_error_page.dart';
 import 'package:trax_admin_portal/utils/navigation/routes.dart';
 import 'package:trax_admin_portal/view/admin/event_details/admin_event_details.dart';
+import 'package:trax_admin_portal/view/admin/event_details/event_responses_analyzer_page.dart';
 import 'package:trax_admin_portal/view/authentication/login/email_verification_view.dart';
 import 'package:trax_admin_portal/view/authentication/login/welcome_view.dart';
 import 'package:trax_admin_portal/features/auth/password_reset/view/password_reset_page.dart';
@@ -252,6 +253,29 @@ GoRouter buildRouter() {
             },
           ),
           GoRoute(
+            path:
+                '${AppRoute.superAdminEventDetails.path}/demographic-analyzer',
+            builder: (context, state) {
+              final eventId = state
+                  .pathParameters[AppRoute.superAdminEventDetails.placeholder]!;
+              return EventResponsesAnalyzerPage(
+                eventId: eventId,
+                analyzerType: EventAnalyzerType.demographic,
+              );
+            },
+          ),
+          GoRoute(
+            path: '${AppRoute.superAdminEventDetails.path}/menu-analyzer',
+            builder: (context, state) {
+              final eventId = state
+                  .pathParameters[AppRoute.superAdminEventDetails.placeholder]!;
+              return EventResponsesAnalyzerPage(
+                eventId: eventId,
+                analyzerType: EventAnalyzerType.menu,
+              );
+            },
+          ),
+          GoRoute(
             path: AppRoute.superAdminSalesPeople.path,
             builder: (context, state) => SalesPeopleManagementPage(),
           ),
@@ -404,6 +428,29 @@ GoRouter buildRouter() {
                   AppRoute.salesPersonEventDetails.placeholder]!;
               return AdminEventDetails(
                 eventId: eventId,
+              );
+            },
+          ),
+          GoRoute(
+            path:
+                '${AppRoute.salesPersonEventDetails.path}/demographic-analyzer',
+            builder: (context, state) {
+              final eventId = state.pathParameters[
+                  AppRoute.salesPersonEventDetails.placeholder]!;
+              return EventResponsesAnalyzerPage(
+                eventId: eventId,
+                analyzerType: EventAnalyzerType.demographic,
+              );
+            },
+          ),
+          GoRoute(
+            path: '${AppRoute.salesPersonEventDetails.path}/menu-analyzer',
+            builder: (context, state) {
+              final eventId = state.pathParameters[
+                  AppRoute.salesPersonEventDetails.placeholder]!;
+              return EventResponsesAnalyzerPage(
+                eventId: eventId,
+                analyzerType: EventAnalyzerType.menu,
               );
             },
           ),
