@@ -32,6 +32,8 @@ class CompanyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBlocked = company.isDisabled;
+    final showActionButtons =
+        authController.isSuperAdmin || authController.isSalesPerson;
 
     return Card(
       margin: EdgeInsets.only(bottom: AppSpacing.sm(context)),
@@ -67,8 +69,8 @@ class CompanyCard extends StatelessWidget {
               AppSpacing.verticalXs(context),
               // Purchased and Remaining events row
               _buildPurchasedAndRemainingRow(context),
-              // Action buttons for super admin
-              if (authController.isSuperAdmin) ...[
+              // Action buttons for super admin and sales person
+              if (showActionButtons) ...[
                 AppSpacing.verticalSm(context),
                 _buildActionButtons(context),
               ],
@@ -336,34 +338,56 @@ class CompanyCard extends StatelessWidget {
 
   Widget _buildActionButtons(BuildContext context) {
     final controller = Get.find<CompaniesController>();
+    final canUseMainAppHandoff =
+        authController.isSuperAdmin || authController.isSalesPerson;
     final isBlocked = company.isDisabled;
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        if (isBlocked)
-          Flexible(
-            child: OutlinedButton.icon(
-              onPressed: () => _showUnblockConfirmation(context, controller),
-              icon: const Icon(Icons.lock_open, size: 16),
-              label: const Text('Unblock'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF2E7D32), // Dark green
-                side: const BorderSide(color: Color(0xFF4CAF50)), // Green
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              ),
-            ),
-          )
-        else
-          Flexible(
-            child: OutlinedButton.icon(
-              onPressed: () => _showBlockConfirmation(context, controller),
-              icon: const Icon(Icons.block, size: 16),
-              label: const Text('Block'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFE65100), // Dark orange
-                side: const BorderSide(color: Color(0xFFFF9800)), // Orange
+        if (authController.isSuperAdmin) ...[
+          Expanded(
+            child: isBlocked
+                ? OutlinedButton.icon(
+                    onPressed: () =>
+                        _showUnblockConfirmation(context, controller),
+                    icon: const Icon(Icons.lock_open, size: 16),
+                    label: const Text('Unblock'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF2E7D32),
+                      side: const BorderSide(color: Color(0xFF4CAF50)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                    ),
+                  )
+                : OutlinedButton.icon(
+                    onPressed: () =>
+                        _showBlockConfirmation(context, controller),
+                    icon: const Icon(Icons.block, size: 16),
+                    label: const Text('Block'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFE65100),
+                      side: const BorderSide(color: Color(0xFFFF9800)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                    ),
+                  ),
+          ),
+          if (canUseMainAppHandoff) AppSpacing.horizontalSm(context),
+        ],
+        if (canUseMainAppHandoff)
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: () =>
+                  controller.openMainAppForOrganisation(company.organisationId),
+              icon: const Icon(Icons.login, size: 16),
+              label: const Text('Open App'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               ),

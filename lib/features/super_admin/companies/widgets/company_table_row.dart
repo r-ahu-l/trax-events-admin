@@ -276,13 +276,25 @@ class CompanyTableRow extends StatelessWidget {
   }
 
   Widget _buildActions(BuildContext context) {
+    final controller = Get.find<CompaniesController>();
+    final canUseMainAppHandoff =
+        authController.isSuperAdmin || authController.isSalesPerson;
     final isBlocked = company.isDisabled;
 
     return SizedBox(
-      width: 120,
+      width: 160,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          if (canUseMainAppHandoff) ...[
+            IconButton(
+              icon: const Icon(Icons.login, size: 20),
+              onPressed: () =>
+                  controller.openMainAppForOrganisation(company.organisationId),
+              tooltip: 'Open in Main App',
+            ),
+            AppSpacing.horizontalXs(context),
+          ],
           // Block/Unblock button (super admin only)
           if (authController.isSuperAdmin) ...[
             IconButton(

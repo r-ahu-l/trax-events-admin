@@ -1339,6 +1339,23 @@ class CloudFunctionsService extends GetxService {
     }
   }
 
+  Future<String> createSalesAndAdminHandoffRedirectUrl(
+      String organisationId) async {
+    final response = await _callMapFunction(
+      'createSuperAdminHandoffBySalesAndAdmin',
+      {'organisationId': organisationId},
+      timeout: const Duration(seconds: 30),
+    );
+
+    final redirectUrl = response['redirectUrl']?.toString().trim() ?? '';
+    if (redirectUrl.isEmpty) {
+      throw Exception(
+          'createSuperAdminHandoffBySalesAndAdmin did not return a valid redirectUrl');
+    }
+
+    return redirectUrl;
+  }
+
   /// Blocks an organization (and all its host/admin users)
   /// Only super admins can call this
   Future<Map<String, dynamic>> blockOrganisation(String organisationId) async {

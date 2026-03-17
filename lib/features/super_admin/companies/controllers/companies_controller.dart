@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -8,7 +9,8 @@ import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 /// Controller for managing companies list and operations
 class CompaniesController extends GetxController {
   final CompanyServices _companyServices = CompanyServices();
-  final CloudFunctionsService _cloudFunctionsService = Get.find<CloudFunctionsService>();
+  final CloudFunctionsService _cloudFunctionsService =
+      Get.find<CloudFunctionsService>();
   final SnackbarMessageController _snackbarController =
       Get.find<SnackbarMessageController>();
   final AuthController _authController = Get.find<AuthController>();
@@ -213,16 +215,46 @@ class CompaniesController extends GetxController {
     }
   }
 
+  Future<void> openMainAppForOrganisation(String organisationId) async {
+    try {
+      isLoading.value = true;
+
+      final redirectUrl = await _cloudFunctionsService
+          .createSalesAndAdminHandoffRedirectUrl(organisationId);
+      final redirectUri = Uri.tryParse(redirectUrl);
+
+      if (redirectUri == null) {
+        throw Exception('Invalid redirect URL returned by the server');
+      }
+
+      final launched = await launchUrl(
+        redirectUri,
+        webOnlyWindowName: '_blank',
+      );
+
+      if (!launched) {
+        throw Exception('Failed to redirect to the main app');
+      }
+    } catch (e) {
+      _snackbarController.showErrorMessage(
+        e.toString().replaceAll('Exception: ', ''),
+      );
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   /// Block an organization (super admin only)
   /// This will also disable all host/admin users in the organization
   Future<void> blockOrganisation(String organisationId) async {
     try {
       isLoading.value = true;
-      final result = await _cloudFunctionsService.blockOrganisation(organisationId);
-      
+      final result =
+          await _cloudFunctionsService.blockOrganisation(organisationId);
+
       final affectedUsers = result['affectedUsers'] ?? 0;
       await refreshCompanies();
-      
+
       _snackbarController.showSuccessMessage(
         'Organization blocked successfully. $affectedUsers user(s) disabled.',
       );
@@ -241,11 +273,12 @@ class CompaniesController extends GetxController {
   Future<void> unblockOrganisation(String organisationId) async {
     try {
       isLoading.value = true;
-      final result = await _cloudFunctionsService.unblockOrganisation(organisationId);
-      
+      final result =
+          await _cloudFunctionsService.unblockOrganisation(organisationId);
+
       final affectedUsers = result['affectedUsers'] ?? 0;
       await refreshCompanies();
-      
+
       _snackbarController.showSuccessMessage(
         'Organization unblocked successfully. $affectedUsers user(s) enabled.',
       );
