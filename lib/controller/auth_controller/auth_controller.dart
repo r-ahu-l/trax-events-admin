@@ -16,9 +16,12 @@ class AuthController extends GetxController {
 
   final RxBool _isAuthenticated = false.obs;
   final RxBool _companyInfoExists = false.obs;
+  final RxBool _isAccountDisabled = false.obs;
 
   bool get isAuthenticated => _isAuthenticated.value;
   bool get companyInfoExists => _companyInfoExists.value;
+  bool get isAccountDisabled => _isAccountDisabled.value;
+  RxBool get accountDisabledState => _isAccountDisabled;
 
   var organisationId = RxnString();
   var userName = 'User'.obs;
@@ -70,6 +73,7 @@ class AuthController extends GetxController {
         userRole.value = null;
         organisation.value = null;
         organisations.clear();
+        _isAccountDisabled.value = false;
         salesPerson.value = null; // ✅ Clear cached sales person data
       }
 
@@ -178,11 +182,13 @@ class AuthController extends GetxController {
         final roleString = data['role'] as String? ?? '';
         final orgId = data['organisationId'] as String?;
         final userIdField = data['userId'] as String?;
+        final isDisabled = data['isDisabled'] as bool? ?? false;
 
         print('🔍 loadUserProfile: Role: $roleString, OrgId: $orgId');
         print('🔍 loadUserProfile: userId field in doc: $userIdField');
 
         // Use the extension method to properly convert from Firestore format
+        _isAccountDisabled.value = isDisabled;
         userRole.value = UserRoleExtension.fromFirestore(roleString);
         organisationId.value = orgId;
 
@@ -213,8 +219,6 @@ class AuthController extends GetxController {
 
         // Check if user is a sales person
         if (userRole.value == UserRole.salesPerson) {
-          final isDisabled = data['isDisabled'] as bool? ?? false;
-
           if (!isDisabled) {
             // User is an active sales person
             print('✅ User is an active sales person: ${data['name']}');
@@ -255,6 +259,7 @@ class AuthController extends GetxController {
         organisationId.value = null;
         _companyInfoExists.value = false;
         organisation.value = null;
+        _isAccountDisabled.value = false;
         organisations.clear();
         // Show friendly error message
         _snackbarController?.showErrorMessage(
@@ -265,6 +270,7 @@ class AuthController extends GetxController {
         organisationId.value = null;
         _companyInfoExists.value = false;
         organisation.value = null;
+        _isAccountDisabled.value = false;
       }
     } catch (e) {
       // Catch any Firestore or other exceptions and show a friendly message
@@ -273,6 +279,7 @@ class AuthController extends GetxController {
       organisationId.value = null;
       _companyInfoExists.value = false;
       organisation.value = null;
+      _isAccountDisabled.value = false;
       organisations.clear();
       _snackbarController?.showErrorMessage(
           'This portal is only for Super Admin and Sales Person accounts.');
@@ -309,6 +316,7 @@ class AuthController extends GetxController {
     userRole.value = null;
     organisation.value = null;
     organisations.clear();
+    _isAccountDisabled.value = false;
     salesPerson.value = null; // ✅ Clear cached sales person data
   }
 }

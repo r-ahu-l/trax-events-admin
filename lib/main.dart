@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/common_controllers/event_controller.dart';
+import 'package:trax_admin_portal/controller/global_controllers/inactivity_controller.dart';
 import 'package:trax_admin_portal/controller/common_controllers/event_list_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/snackbar_message_controller.dart';
 import 'package:trax_admin_portal/firebase_options.dart';
@@ -15,6 +16,7 @@ import 'package:trax_admin_portal/services/storage_services.dart';
 import 'package:trax_admin_portal/services/cloud_functions_services.dart';
 import 'package:trax_admin_portal/theme/app_theme.dart';
 import 'package:trax_admin_portal/utils/navigation/app_router.dart';
+import 'package:trax_admin_portal/widgets/inactivity_listener.dart';
 import 'package:url_strategy/url_strategy.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:nominatim_geocoding/nominatim_geocoding.dart';
@@ -48,6 +50,7 @@ Future<void> main() async {
   Get.lazyPut<EventListController>(() => EventListController(), fenix: true);
 
   Get.put<EventController>(EventController(), permanent: true);
+  Get.put<InactivityController>(InactivityController(), permanent: true);
 
   final authController = Get.find<AuthController>();
 
@@ -68,9 +71,11 @@ class MyApp extends StatelessWidget {
       scaffoldMessengerKey: rootScaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       title: 'Trax Admin Portal',
-      // builder: EasyLoading.init(),
       builder: (context, child) {
-        return EasyLoading.init()(context, child);
+        final builtChild = EasyLoading.init()(context, child);
+        return InactivityListener(
+          child: builtChild,
+        );
       },
       theme: AppTheme.light,
       routerConfig: buildRouter(),

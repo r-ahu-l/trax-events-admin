@@ -14,6 +14,7 @@ import 'package:trax_admin_portal/features/super_admin/global_controllers/super_
 import 'package:trax_admin_portal/layout/header_resolver.dart';
 import 'package:trax_admin_portal/utils/navigation/app_routes.dart';
 import 'package:trax_admin_portal/utils/navigation/custom_error_page.dart';
+import 'package:trax_admin_portal/utils/navigation/navigation_keys.dart';
 import 'package:trax_admin_portal/utils/navigation/routes.dart';
 import 'package:trax_admin_portal/view/admin/event_details/admin_event_details.dart';
 import 'package:trax_admin_portal/view/admin/event_details/event_responses_analyzer_page.dart';
@@ -40,6 +41,7 @@ GoRouter buildRouter() {
   final authController = Get.find<AuthController>();
   return GoRouter(
     debugLogDiagnostics: true,
+    navigatorKey: rootNavigatorKey,
     initialLocation: AppRoute.welcome.path,
     routes: <RouteBase>[
       // Welcome/Login Page
