@@ -8,6 +8,7 @@ class CompanySummary {
   final String? salesPersonEmail;
   final DateTime? createdAt;
   final bool isDisabled;
+  final bool isCrmDisabled;
 
   CompanySummary({
     required this.organisationId,
@@ -18,6 +19,7 @@ class CompanySummary {
     this.salesPersonEmail,
     this.createdAt,
     this.isDisabled = false,
+    this.isCrmDisabled = false,
   });
 
   factory CompanySummary.fromMap(Map<String, dynamic> map) {
@@ -32,6 +34,7 @@ class CompanySummary {
           ? DateTime.parse(map['createdAt'] as String)
           : null,
       isDisabled: map['isDisabled'] as bool? ?? false,
+      isCrmDisabled: map['isCrmDisabled'] as bool? ?? false,
     );
   }
 
@@ -45,6 +48,7 @@ class CompanySummary {
       'salesPersonEmail': salesPersonEmail,
       'createdAt': createdAt?.toIso8601String(),
       'isDisabled': isDisabled,
+      'isCrmDisabled': isCrmDisabled,
     };
   }
 
@@ -57,6 +61,7 @@ class CompanySummary {
     String? salesPersonEmail,
     DateTime? createdAt,
     bool? isDisabled,
+    bool? isCrmDisabled,
   }) {
     return CompanySummary(
       organisationId: organisationId ?? this.organisationId,
@@ -67,6 +72,7 @@ class CompanySummary {
       salesPersonEmail: salesPersonEmail ?? this.salesPersonEmail,
       createdAt: createdAt ?? this.createdAt,
       isDisabled: isDisabled ?? this.isDisabled,
+      isCrmDisabled: isCrmDisabled ?? this.isCrmDisabled,
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/controllers/companies_controller.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/crm_status_switch.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -17,6 +18,10 @@ import 'package:trax_admin_portal/widgets/dialogs/dialogs.dart';
 
 /// Table row widget for displaying company information in desktop view
 class CompanyTableRow extends StatelessWidget {
+  static const double _crmColumnWidth = 96;
+  static const double _superAdminActionsWidth = 160;
+  static const double _defaultActionsWidth = 112;
+
   final CompanySummary company;
   final int index;
   final AuthController authController;
@@ -36,6 +41,7 @@ class CompanyTableRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final isEven = index.isEven;
     final isBlocked = company.isDisabled;
+    final isCrmDisabled = company.isCrmDisabled;
 
     return InkWell(
       onTap: () => _handleTap(context),
@@ -45,9 +51,11 @@ class CompanyTableRow extends StatelessWidget {
         decoration: BoxDecoration(
           color: isBlocked
               ? const Color(0xFFFFF3E0) // Light amber/orange for blocked
-              : isEven
-                  ? Colors.white
-                  : AppColors.surfaceCard.withOpacity(0.5),
+              : isCrmDisabled
+                  ? const Color(0xFFE8F1FF)
+                  : isEven
+                      ? Colors.white
+                      : AppColors.surfaceCard.withOpacity(0.5),
           border: Border(
             bottom: BorderSide(
               color: AppColors.borderSubtle.withOpacity(0.3),
@@ -55,7 +63,9 @@ class CompanyTableRow extends StatelessWidget {
             left: isBlocked
                 ? const BorderSide(
                     color: Color(0xFFFF9800), width: 3) // Orange left border
-                : BorderSide.none,
+                : isCrmDisabled
+                    ? const BorderSide(color: Color(0xFF1565C0), width: 3)
+                    : BorderSide.none,
           ),
         ),
         child: Row(
@@ -75,6 +85,9 @@ class CompanyTableRow extends StatelessWidget {
             // Remaining Events
             _buildRemainingEvents(context),
 
+            // CRM
+            if (authController.isSuperAdmin) _buildCrmColumn(context),
+
             // Actions
             _buildActions(context),
           ],
@@ -85,6 +98,7 @@ class CompanyTableRow extends StatelessWidget {
 
   Widget _buildCompanyName(BuildContext context) {
     final isBlocked = company.isDisabled;
+    final isCrmDisabled = company.isCrmDisabled;
 
     return Expanded(
       flex: 3,
@@ -96,7 +110,9 @@ class CompanyTableRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: isBlocked
                   ? const Color(0xFFFFE0B2) // Light orange
-                  : AppColors.primary.withOpacity(0.1),
+                  : isCrmDisabled
+                      ? const Color(0xFFD7E7FF)
+                      : AppColors.primary.withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Center(
@@ -107,7 +123,9 @@ class CompanyTableRow extends StatelessWidget {
                     : '?',
                 color: isBlocked
                     ? const Color(0xFFE65100)
-                    : AppColors.primary, // Dark orange
+                    : isCrmDisabled
+                        ? const Color(0xFF0D47A1)
+                        : AppColors.primary, // Dark orange
                 weight: FontWeight.w600,
               ),
             ),
@@ -118,28 +136,32 @@ class CompanyTableRow extends StatelessWidget {
               context,
               company.companyName,
               weight: FontWeight.w500,
-              color: isBlocked ? const Color(0xFFE65100) : null, // Dark orange
+              color: isBlocked
+                  ? const Color(0xFFE65100)
+                  : isCrmDisabled
+                      ? const Color(0xFF0D47A1)
+                      : null,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           if (isBlocked) ...[
             AppSpacing.horizontalSm(context),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm(context),
-                vertical: AppSpacing.xxs(context),
-              ),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFE0B2), // Light orange
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: const Color(0xFFFF9800)), // Orange
-              ),
-              child: AppText.styledBodySmall(
-                context,
-                'BLOCKED',
-                color: const Color(0xFFE65100), // Dark orange
-                weight: FontWeight.w600,
-              ),
+            _buildStatusBadge(
+              context,
+              label: 'BLOCKED',
+              backgroundColor: const Color(0xFFFFE0B2),
+              borderColor: const Color(0xFFFF9800),
+              textColor: const Color(0xFFE65100),
+            ),
+          ],
+          if (isCrmDisabled && !authController.isSuperAdmin) ...[
+            AppSpacing.horizontalSm(context),
+            _buildStatusBadge(
+              context,
+              label: 'CRM OFF',
+              backgroundColor: const Color(0xFFD7E7FF),
+              borderColor: const Color(0xFF64B5F6),
+              textColor: const Color(0xFF0D47A1),
             ),
           ],
         ],
@@ -282,7 +304,9 @@ class CompanyTableRow extends StatelessWidget {
     final isBlocked = company.isDisabled;
 
     return SizedBox(
-      width: 160,
+      width: authController.isSuperAdmin
+          ? _superAdminActionsWidth
+          : _defaultActionsWidth,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -320,6 +344,52 @@ class CompanyTableRow extends StatelessWidget {
             tooltip: 'View Details',
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCrmColumn(BuildContext context) {
+    final controller = Get.find<CompaniesController>();
+
+    return SizedBox(
+      width: _crmColumnWidth,
+      child: _buildCrmSwitch(controller),
+    );
+  }
+
+  Widget _buildCrmSwitch(CompaniesController controller) {
+    return CrmStatusSwitch(
+      key: ValueKey('row-crm-${company.organisationId}'),
+      controller: controller,
+      organisationId: company.organisationId,
+      organisationName: company.companyName,
+      isCrmDisabled: company.isCrmDisabled,
+      compact: true,
+    );
+  }
+
+  Widget _buildStatusBadge(
+    BuildContext context, {
+    required String label,
+    required Color backgroundColor,
+    required Color borderColor,
+    required Color textColor,
+  }) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm(context),
+        vertical: AppSpacing.xxs(context),
+      ),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: borderColor),
+      ),
+      child: AppText.styledBodySmall(
+        context,
+        label,
+        color: textColor,
+        weight: FontWeight.w600,
       ),
     );
   }

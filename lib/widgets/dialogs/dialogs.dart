@@ -10,38 +10,116 @@ import 'package:trax_admin_portal/widgets/app_secondary_button.dart';
 import 'package:trax_admin_portal/widgets/dialogs/app_dialog.dart';
 
 class Dialogs {
-  static void showConfirmationDialog(
-      BuildContext context, String message, VoidCallback onConfirm,
-      {String additionalExplanation = '', String title = 'Confirm'}) {
-    showDialog(
+  static Future<void> showConfirmationDialog(
+    BuildContext context,
+    String message,
+    VoidCallback onConfirm, {
+    String additionalExplanation = '',
+    String title = 'Confirm',
+  }) async {
+    final confirmed = await showConfirmationDecisionDialog(
+      context,
+      message,
+      additionalExplanation: additionalExplanation,
+      title: title,
+    );
+
+    if (confirmed) {
+      onConfirm();
+    }
+  }
+
+  static Future<bool> showConfirmationDecisionDialog(
+    BuildContext context,
+    String message, {
+    String additionalExplanation = '',
+    String title = 'Confirm',
+    String confirmLabel = 'Confirm',
+    String cancelLabel = 'Cancel',
+  }) async {
+    final result = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: AppText.styledHeadingSmall(
-            context,
-            title,
-            weight: FontWeight.bold,
-            family: ConstantsOld.font2,
+      builder: (dialogContext) {
+        return AppDialog(
+          header: Padding(
+            padding: AppPadding.symmetric(
+              dialogContext,
+              horizontalPadding: Sizes.xl,
+              verticalPadding: Sizes.xl,
+            ),
+            child: AppText.styledHeadingSmall(
+              dialogContext,
+              title,
+              weight: FontWeight.bold,
+              family: ConstantsOld.font2,
+              color: AppColors.onSurface(dialogContext),
+            ),
           ),
-          content: AppText.styledBodyMedium(context, message),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-              child: Text('Cancel'),
+          content: Padding(
+            padding: AppPadding.only(
+              dialogContext,
+              paddingType: Sizes.xl,
+              left: true,
+              right: true,
+              bottom: true,
             ),
-            TextButton(
-              onPressed: () {
-                onConfirm();
-                Navigator.of(context).pop();
-              },
-              child: Text('OK'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppText.styledBodyMedium(
+                  dialogContext,
+                  message,
+                  color: AppColors.onSurface(dialogContext),
+                ),
+                if (additionalExplanation.trim().isNotEmpty) ...[
+                  AppSpacing.verticalMd(dialogContext),
+                  AppText.styledBodySmall(
+                    dialogContext,
+                    additionalExplanation,
+                    color: AppColors.textMuted,
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
+          footer: Padding(
+            padding: AppPadding.only(
+              dialogContext,
+              paddingType: Sizes.xl,
+              left: true,
+              right: true,
+              bottom: true,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppSecondaryButton(
+                    text: cancelLabel,
+                    onPressed: () {
+                      Navigator.of(dialogContext, rootNavigator: true)
+                          .pop(false);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppPrimaryButton(
+                    text: confirmLabel,
+                    onPressed: () {
+                      Navigator.of(dialogContext, rootNavigator: true)
+                          .pop(true);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
+
+    return result ?? false;
   }
 
   static void showInformationDialog(BuildContext context, String message) {

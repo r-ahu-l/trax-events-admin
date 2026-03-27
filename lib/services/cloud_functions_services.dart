@@ -451,6 +451,7 @@ class CloudFunctionsService extends GetxService {
       salesPersonEmail: data['salesPersonEmail']?.toString(),
       createdAt: _parseDate(data['createdAt']),
       isDisabled: data['isDisabled'] == true,
+      isCrmDisabled: data['isCrmDisabled'] == true,
     );
   }
 
@@ -1377,6 +1378,22 @@ class CloudFunctionsService extends GetxService {
     );
   }
 
+  Future<Map<String, dynamic>> disableOrganisationCrm(
+      String organisationId) async {
+    return await _toggleCrmStatus(
+      organisationId: organisationId,
+      action: 'disable',
+    );
+  }
+
+  Future<Map<String, dynamic>> enableOrganisationCrm(
+      String organisationId) async {
+    return await _toggleCrmStatus(
+      organisationId: organisationId,
+      action: 'enable',
+    );
+  }
+
   /// Blocks an event
   /// Only super admins can call this
   Future<Map<String, dynamic>> blockEvent(String eventId) async {
@@ -1441,6 +1458,51 @@ class CloudFunctionsService extends GetxService {
       }
     } catch (e) {
       print('Error toggling block status: $e');
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> _toggleCrmStatus({
+    required String organisationId,
+    required String action,
+  }) async {
+    try {
+      final result =
+          await _functions.httpsCallable('organisationsBySalesAndAdmin').call(
+        <String, dynamic>{
+          'type': 'edit',
+          'operation': 'crm_status',
+          'organisationId': organisationId,
+          'action': action,
+        },
+      );
+
+      final data = result.data;
+      if (data is Map) {
+        return Map<String, dynamic>.from(data);
+      }
+      return {'success': true};
+    } on FirebaseFunctionsException catch (e) {
+      print(
+          'Firebase Functions Error toggling CRM status: ${e.code} - ${e.message}');
+      print('Details: ${e.details}');
+
+      switch (e.code) {
+        case 'unauthenticated':
+          throw Exception('Please sign in to perform this action');
+        case 'permission-denied':
+          throw Exception(
+              'Only super admins can enable or disable CRM for organisations');
+        case 'not-found':
+          throw Exception('Organization not found');
+        case 'invalid-argument':
+          throw Exception('Invalid CRM toggle request');
+        default:
+          throw Exception(
+              'Failed to ${action == 'disable' ? 'disable' : 'enable'} CRM: ${e.message ?? e.code}');
+      }
+    } catch (e) {
+      print('Error toggling CRM status: $e');
       rethrow;
     }
   }

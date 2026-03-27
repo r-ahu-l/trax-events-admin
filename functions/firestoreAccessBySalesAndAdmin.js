@@ -1731,6 +1731,7 @@ export const getCompaniesWithEventCountsBySalesAndAdmin = createInternalCallable
         salesPersonEmail: salesPersonData?.email || null,
         createdAt: organisationData.createdAt || null,
         isDisabled: organisationData.isDisabled === true,
+        isCrmDisabled: organisationData.isCrmDisabled === true,
       });
     });
 
@@ -1786,6 +1787,7 @@ export const getCompanySummaryBySalesAndAdmin = createInternalCallable(async (re
       salesPersonEmail,
       createdAt: organisationData.createdAt || null,
       isDisabled: organisationData.isDisabled === true,
+      isCrmDisabled: organisationData.isCrmDisabled === true,
     }),
   };
 });

@@ -26,6 +26,7 @@ class Organisation {
   final DateTime? createdAt;
   final DateTime? modifiedDate;
   final bool isDisabled;
+  final bool isCrmDisabled;
 
   Organisation({
     this.organisationId, // Optional - assigned by cloud function
@@ -46,6 +47,7 @@ class Organisation {
     this.createdAt,
     this.modifiedDate,
     this.isDisabled = false,
+    this.isCrmDisabled = false,
   });
 
   // Convert to Map for Firestore
@@ -72,6 +74,7 @@ class Organisation {
       // 'createdAt': createdAt?.toIso8601String(),
       // 'modifiedDate': modifiedDate?.toIso8601String(),
       'isDisabled': isDisabled,
+      'isCrmDisabled': isCrmDisabled,
       'createdAt': createdAt != null
           ? Timestamp.fromDate(createdAt!)
           : FieldValue.serverTimestamp(),
@@ -105,6 +108,7 @@ class Organisation {
       zip: address['zip'] as String? ?? '',
       country: address['country'] as String? ?? '',
       isDisabled: data['isDisabled'] as bool? ?? false,
+      isCrmDisabled: data['isCrmDisabled'] == true,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       modifiedDate: (data['modifiedDate'] as Timestamp?)?.toDate(),
     );
@@ -133,6 +137,7 @@ class Organisation {
       zip: address['zip'] as String? ?? '',
       country: address['country'] as String? ?? '',
       isDisabled: json['isDisabled'] as bool? ?? false,
+      isCrmDisabled: json['isCrmDisabled'] == true,
       createdAt:
           json['createdAt'] != null ? DateTime.parse(json['createdAt']) : null,
       modifiedDate: json['modifiedDate'] != null
@@ -163,6 +168,7 @@ class Organisation {
         'country': country,
       },
       'isDisabled': isDisabled,
+      'isCrmDisabled': isCrmDisabled,
       'createdAt': createdAt?.toIso8601String(),
       'modifiedDate': modifiedDate?.toIso8601String(),
     };
@@ -188,6 +194,7 @@ class Organisation {
     DateTime? createdAt,
     DateTime? modifiedDate,
     bool? isDisabled,
+    bool? isCrmDisabled,
   }) {
     return Organisation(
       organisationId: organisationId ?? this.organisationId,
@@ -209,6 +216,7 @@ class Organisation {
       createdAt: createdAt ?? this.createdAt,
       modifiedDate: modifiedDate ?? this.modifiedDate,
       isDisabled: isDisabled ?? this.isDisabled,
+      isCrmDisabled: isCrmDisabled ?? this.isCrmDisabled,
     );
   }
 
@@ -252,6 +260,6 @@ class Organisation {
 
   @override
   String toString() {
-    return 'Organisation(organisationId: $organisationId, name: $name, phone: $phone, website: $website, street: $street, city: $city, state: $state, zip: $zip, country: $country, timezone: $timezone, currency: $currency, logo: $logo, photoUrl: $photoUrl, customMenuCategories: $customMenuCategories, isDisabled: $isDisabled, createdAt: $createdAt, modifiedDate: $modifiedDate)';
+    return 'Organisation(organisationId: $organisationId, name: $name, phone: $phone, website: $website, street: $street, city: $city, state: $state, zip: $zip, country: $country, timezone: $timezone, currency: $currency, logo: $logo, photoUrl: $photoUrl, customMenuCategories: $customMenuCategories, isDisabled: $isDisabled, isCrmDisabled: $isCrmDisabled, createdAt: $createdAt, modifiedDate: $modifiedDate)';
   }
 }

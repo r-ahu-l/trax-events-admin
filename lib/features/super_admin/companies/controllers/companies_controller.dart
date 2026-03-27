@@ -291,4 +291,37 @@ class CompaniesController extends GetxController {
       isLoading.value = false;
     }
   }
+
+  Future<bool> setOrganisationCrmEnabled(
+    String organisationId, {
+    required bool enabled,
+  }) async {
+    try {
+      isLoading.value = true;
+      final result = enabled
+          ? await _cloudFunctionsService.enableOrganisationCrm(organisationId)
+          : await _cloudFunctionsService.disableOrganisationCrm(organisationId);
+
+      await refreshCompanies();
+      _snackbarController.showSuccessMessage(
+        result['message']?.toString() ??
+            'CRM ${enabled ? 'enabled' : 'disabled'} successfully.',
+      );
+      return true;
+    } catch (e) {
+      print('Error updating CRM status: $e');
+      _snackbarController.showErrorMessage(
+        e.toString().replaceAll('Exception: ', ''),
+      );
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<bool> disableOrganisationCrm(String organisationId) =>
+      setOrganisationCrmEnabled(organisationId, enabled: false);
+
+  Future<bool> enableOrganisationCrm(String organisationId) =>
+      setOrganisationCrmEnabled(organisationId, enabled: true);
 }

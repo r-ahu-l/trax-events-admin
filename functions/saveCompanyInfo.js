@@ -63,6 +63,7 @@ export const saveCompanyInfo = createInternalCallable(async (request) => {
       timezone: request.data.timezone,
       currency: request.data.currency || "USD", // Default to USD if not provided
       logo: request.data.logo || null,
+      isCrmDisabled: request.data.isCrmDisabled === true,
       isDisabled: false,
       createdAt: now,
       modifiedAt: now,

@@ -27,6 +27,10 @@ class CompaniesContent extends StatelessWidget {
     required this.cloudFunctionsService,
   });
 
+  static const double _crmColumnWidth = 96;
+  static const double _superAdminActionsWidth = 160;
+  static const double _defaultActionsWidth = 112;
+
   @override
   Widget build(BuildContext context) {
     // Use card list for phones and tablets, table for desktop
@@ -152,9 +156,22 @@ class CompaniesContent extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(
-              width:
-                  120), // Space for actions (increased for block/unblock buttons)
+          if (authController.isSuperAdmin)
+            SizedBox(
+              width: _crmColumnWidth,
+              child: AppText.styledLabelMedium(
+                context,
+                'CRM',
+                color: AppColors.primary,
+                weight: FontWeight.w600,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          SizedBox(
+            width: authController.isSuperAdmin
+                ? _superAdminActionsWidth
+                : _defaultActionsWidth,
+          ),
         ],
       ),
     );

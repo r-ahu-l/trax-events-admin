@@ -1,7 +1,7 @@
 /// Design system constants for the Traxx application
 class Constants {
   static String appName = 'Trax - Admin Portal';
-  static String traxVersion = '1.1.3';
+  static String traxVersion = '1.1.4';
 
   static const double maxContentWidth = 1600;
   //Configuration

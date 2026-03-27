@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/controllers/companies_controller.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/crm_status_switch.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -32,6 +33,7 @@ class CompanyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBlocked = company.isDisabled;
+    final isCrmDisabled = company.isCrmDisabled;
     final showActionButtons =
         authController.isSuperAdmin || authController.isSalesPerson;
 
@@ -40,13 +42,17 @@ class CompanyCard extends StatelessWidget {
       elevation: 2,
       color: isBlocked
           ? const Color(0xFFFFF3E0)
-          : null, // Light amber/orange for blocked
+          : isCrmDisabled
+              ? const Color(0xFFE8F1FF)
+              : null, // Light amber/orange for blocked
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: isBlocked
             ? const BorderSide(
                 color: Color(0xFFFF9800), width: 2) // Orange border
-            : BorderSide.none,
+            : isCrmDisabled
+                ? const BorderSide(color: Color(0xFF1565C0), width: 2)
+                : BorderSide.none,
       ),
       child: InkWell(
         onTap: () => _handleTap(context),
@@ -83,6 +89,7 @@ class CompanyCard extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context) {
     final isBlocked = company.isDisabled;
+    final isCrmDisabled = company.isCrmDisabled;
 
     return Row(
       children: [
@@ -92,7 +99,9 @@ class CompanyCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: isBlocked
                 ? const Color(0xFFFFE0B2) // Light orange
-                : AppColors.primary.withOpacity(0.1),
+                : isCrmDisabled
+                    ? const Color(0xFFD7E7FF)
+                    : AppColors.primary.withOpacity(0.1),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Center(
@@ -103,7 +112,9 @@ class CompanyCard extends StatelessWidget {
                   : '?',
               color: isBlocked
                   ? const Color(0xFFE65100)
-                  : AppColors.primary, // Dark orange
+                  : isCrmDisabled
+                      ? const Color(0xFF0D47A1)
+                      : AppColors.primary, // Dark orange
               weight: FontWeight.w700,
             ),
           ),
@@ -116,28 +127,34 @@ class CompanyCard extends StatelessWidget {
               AppText.styledBodyMedium(
                 context,
                 company.companyName,
-                color: AppColors.primary,
+                color: isBlocked
+                    ? const Color(0xFFE65100)
+                    : isCrmDisabled
+                        ? const Color(0xFF0D47A1)
+                        : AppColors.primary,
                 weight: FontWeight.w600,
               ),
-              if (isBlocked) ...[
+              if (isBlocked || isCrmDisabled) ...[
                 const SizedBox(height: 4),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFE0B2), // Light orange
-                    borderRadius: BorderRadius.circular(12),
-                    border:
-                        Border.all(color: const Color(0xFFFF9800)), // Orange
-                  ),
-                  child: const Text(
-                    'BLOCKED',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFE65100), // Dark orange
-                    ),
-                  ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (isBlocked)
+                      _buildStatusBadge(
+                        label: 'BLOCKED',
+                        backgroundColor: const Color(0xFFFFE0B2),
+                        borderColor: const Color(0xFFFF9800),
+                        textColor: const Color(0xFFE65100),
+                      ),
+                    if (isCrmDisabled)
+                      _buildStatusBadge(
+                        label: 'CRM OFF',
+                        backgroundColor: const Color(0xFFD7E7FF),
+                        borderColor: const Color(0xFF64B5F6),
+                        textColor: const Color(0xFF0D47A1),
+                      ),
+                  ],
                 ),
               ],
             ],
@@ -342,58 +359,88 @@ class CompanyCard extends StatelessWidget {
         authController.isSuperAdmin || authController.isSalesPerson;
     final isBlocked = company.isDisabled;
 
-    return Row(
+    return Wrap(
+      spacing: AppSpacing.sm(context),
+      runSpacing: AppSpacing.sm(context),
       children: [
         if (authController.isSuperAdmin) ...[
-          Expanded(
-            child: isBlocked
-                ? OutlinedButton.icon(
-                    onPressed: () =>
-                        _showUnblockConfirmation(context, controller),
-                    icon: const Icon(Icons.lock_open, size: 16),
-                    label: const Text('Unblock'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF2E7D32),
-                      side: const BorderSide(color: Color(0xFF4CAF50)),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                    ),
-                  )
-                : OutlinedButton.icon(
-                    onPressed: () =>
-                        _showBlockConfirmation(context, controller),
-                    icon: const Icon(Icons.block, size: 16),
-                    label: const Text('Block'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFE65100),
-                      side: const BorderSide(color: Color(0xFFFF9800)),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
+          isBlocked
+              ? OutlinedButton.icon(
+                  onPressed: () =>
+                      _showUnblockConfirmation(context, controller),
+                  icon: const Icon(Icons.lock_open, size: 16),
+                  label: const Text('Unblock'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF2E7D32),
+                    side: const BorderSide(color: Color(0xFF4CAF50)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
                   ),
-          ),
-          if (canUseMainAppHandoff) AppSpacing.horizontalSm(context),
+                )
+              : OutlinedButton.icon(
+                  onPressed: () => _showBlockConfirmation(context, controller),
+                  icon: const Icon(Icons.block, size: 16),
+                  label: const Text('Block'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFE65100),
+                    side: const BorderSide(color: Color(0xFFFF9800)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                  ),
+                ),
+          _buildCrmSwitch(controller),
         ],
         if (canUseMainAppHandoff)
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () =>
-                  controller.openMainAppForOrganisation(company.organisationId),
-              icon: const Icon(Icons.login, size: 16),
-              label: const Text('Open App'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              ),
+          FilledButton.icon(
+            onPressed: () =>
+                controller.openMainAppForOrganisation(company.organisationId),
+            icon: const Icon(Icons.login, size: 16),
+            label: const Text('Open App'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildCrmSwitch(CompaniesController controller) {
+    return CrmStatusSwitch(
+      key: ValueKey('card-crm-${company.organisationId}'),
+      controller: controller,
+      organisationId: company.organisationId,
+      organisationName: company.companyName,
+      isCrmDisabled: company.isCrmDisabled,
+    );
+  }
+
+  Widget _buildStatusBadge({
+    required String label,
+    required Color backgroundColor,
+    required Color borderColor,
+    required Color textColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: textColor,
+        ),
+      ),
     );
   }
 

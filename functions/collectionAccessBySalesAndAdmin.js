@@ -13,6 +13,7 @@ import { loginBySalesAndAdmin } from "./authAccessBySalesAndAdmin.js";
 import { assignFreeCredits } from "./assignFreeCredits.js";
 import { getOrganisationPayments } from "./getOrganisationPayments.js";
 import { toggleBlockStatus } from "./toggleBlockStatus.js";
+import { toggleCrmStatus } from "./toggleCrmStatus.js";
 import {
   uploadStorageObjectBySalesAndAdmin,
   getStorageDownloadUrlBySalesAndAdmin,
@@ -193,6 +194,7 @@ const ORGANISATION_ROUTES = {
     remove_sales_person: removeSalesPersonFromCompanyBySalesAndAdmin,
     save_company_info: saveCompanyInfo,
     block_status: toggleBlockStatus,
+    crm_status: toggleCrmStatus,
   },
 };
 
