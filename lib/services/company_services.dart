@@ -91,4 +91,19 @@ class CompanyServices {
       rethrow;
     }
   }
+
+  /// Updates the monthly subscription charge amount for a company.
+  Future<void> updateSubscriptionChargeAmount(
+    String organisationId,
+    int subscriptionChargeAmountCents,
+  ) async {
+    try {
+      await _cloudFunctionsService.updateOrganisationSubscriptionCharge(
+        organisationId: organisationId,
+        subscriptionChargeAmountCents: subscriptionChargeAmountCents,
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

@@ -14,6 +14,7 @@ import 'package:trax_admin_portal/utils/enums/sizes.dart';
 
 /// Content area widget displaying companies as either a table or card list
 class CompaniesContent extends StatelessWidget {
+  static const double _subscriptionColumnWidth = 156;
   final CompaniesController controller;
   final bool isPhone;
   final AuthController authController;
@@ -156,6 +157,17 @@ class CompaniesContent extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
+          if (authController.isSuperAdmin)
+            SizedBox(
+              width: _subscriptionColumnWidth,
+              child: AppText.styledLabelMedium(
+                context,
+                'Subscription',
+                color: AppColors.primary,
+                weight: FontWeight.w600,
+                textAlign: TextAlign.center,
+              ),
+            ),
           if (authController.isSuperAdmin)
             SizedBox(
               width: _crmColumnWidth,

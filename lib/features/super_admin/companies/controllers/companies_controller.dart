@@ -215,6 +215,31 @@ class CompaniesController extends GetxController {
     }
   }
 
+  /// Updates the monthly subscription charge for a company.
+  Future<bool> updateSubscriptionChargeAmount(
+    String organisationId,
+    int subscriptionChargeAmountCents,
+  ) async {
+    try {
+      isLoading.value = true;
+      await _companyServices.updateSubscriptionChargeAmount(
+        organisationId,
+        subscriptionChargeAmountCents,
+      );
+      await refreshCompanies();
+      _snackbarController
+          .showSuccessMessage('Monthly subscription charge updated');
+      return true;
+    } catch (e) {
+      _snackbarController.showErrorMessage(
+        e.toString().replaceAll('Exception: ', ''),
+      );
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   Future<void> openMainAppForOrganisation(String organisationId) async {
     try {
       isLoading.value = true;

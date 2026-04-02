@@ -5,6 +5,7 @@ import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dar
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/controllers/companies_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/crm_status_switch.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/edit_subscription_charge_dialog.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -18,6 +19,7 @@ import 'package:trax_admin_portal/widgets/dialogs/dialogs.dart';
 
 /// Table row widget for displaying company information in desktop view
 class CompanyTableRow extends StatelessWidget {
+  static const double _subscriptionColumnWidth = 156;
   static const double _crmColumnWidth = 96;
   static const double _superAdminActionsWidth = 160;
   static const double _defaultActionsWidth = 112;
@@ -84,6 +86,9 @@ class CompanyTableRow extends StatelessWidget {
 
             // Remaining Events
             _buildRemainingEvents(context),
+
+            // Subscription charge
+            if (authController.isSuperAdmin) _buildSubscriptionCharge(context),
 
             // CRM
             if (authController.isSuperAdmin) _buildCrmColumn(context),
@@ -297,6 +302,59 @@ class CompanyTableRow extends StatelessWidget {
     );
   }
 
+  Widget _buildSubscriptionCharge(BuildContext context) {
+    return SizedBox(
+      width: _subscriptionColumnWidth,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm(context),
+          vertical: AppSpacing.xxs(context),
+        ),
+        decoration: BoxDecoration(
+          color: company.hasSubscriptionCharge
+              ? AppColors.primaryAccent.withValues(alpha: 0.08)
+              : AppColors.surfaceCard,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: company.hasSubscriptionCharge
+                ? AppColors.primaryAccent.withValues(alpha: 0.2)
+                : AppColors.borderSubtle,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppText.styledBodySmall(
+                context,
+                company.subscriptionChargeLabel,
+                color: company.hasSubscriptionCharge
+                    ? AppColors.primary
+                    : AppColors.textMuted,
+                weight: FontWeight.w600,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            IconButton(
+              onPressed: () => _showEditSubscriptionChargeDialog(context),
+              tooltip: 'Edit monthly subscription charge',
+              icon: Icon(
+                Icons.edit_outlined,
+                size: 16,
+                color: AppColors.primaryAccent,
+              ),
+              constraints: const BoxConstraints(
+                minWidth: 28,
+                minHeight: 28,
+              ),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildActions(BuildContext context) {
     final controller = Get.find<CompaniesController>();
     final canUseMainAppHandoff =
@@ -451,6 +509,13 @@ class CompanyTableRow extends StatelessWidget {
         await controller.unblockOrganisation(company.organisationId);
       },
       title: 'Unblock Organization',
+    );
+  }
+
+  Future<void> _showEditSubscriptionChargeDialog(BuildContext context) async {
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => EditSubscriptionChargeDialog(company: company),
     );
   }
 }

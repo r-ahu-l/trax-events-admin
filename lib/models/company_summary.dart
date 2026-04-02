@@ -6,6 +6,8 @@ class CompanySummary {
   final String? salesPersonId;
   final String? salesPersonName;
   final String? salesPersonEmail;
+  final int? subscriptionChargeAmountCents;
+  final String? subscriptionChargeDisplay;
   final DateTime? createdAt;
   final bool isDisabled;
   final bool isCrmDisabled;
@@ -17,10 +19,18 @@ class CompanySummary {
     this.salesPersonId,
     this.salesPersonName,
     this.salesPersonEmail,
+    this.subscriptionChargeAmountCents,
+    this.subscriptionChargeDisplay,
     this.createdAt,
     this.isDisabled = false,
     this.isCrmDisabled = false,
   });
+
+  static int? _parseNullableInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
+  }
 
   factory CompanySummary.fromMap(Map<String, dynamic> map) {
     return CompanySummary(
@@ -30,6 +40,9 @@ class CompanySummary {
       salesPersonId: map['salesPersonId'] as String?,
       salesPersonName: map['salesPersonName'] as String?,
       salesPersonEmail: map['salesPersonEmail'] as String?,
+      subscriptionChargeAmountCents:
+          _parseNullableInt(map['subscriptionChargeAmountCents']),
+      subscriptionChargeDisplay: map['subscriptionChargeDisplay'] as String?,
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'] as String)
           : null,
@@ -46,6 +59,8 @@ class CompanySummary {
       'salesPersonId': salesPersonId,
       'salesPersonName': salesPersonName,
       'salesPersonEmail': salesPersonEmail,
+      'subscriptionChargeAmountCents': subscriptionChargeAmountCents,
+      'subscriptionChargeDisplay': subscriptionChargeDisplay,
       'createdAt': createdAt?.toIso8601String(),
       'isDisabled': isDisabled,
       'isCrmDisabled': isCrmDisabled,
@@ -59,6 +74,8 @@ class CompanySummary {
     String? salesPersonId,
     String? salesPersonName,
     String? salesPersonEmail,
+    int? subscriptionChargeAmountCents,
+    String? subscriptionChargeDisplay,
     DateTime? createdAt,
     bool? isDisabled,
     bool? isCrmDisabled,
@@ -70,14 +87,51 @@ class CompanySummary {
       salesPersonId: salesPersonId ?? this.salesPersonId,
       salesPersonName: salesPersonName ?? this.salesPersonName,
       salesPersonEmail: salesPersonEmail ?? this.salesPersonEmail,
+      subscriptionChargeAmountCents:
+          subscriptionChargeAmountCents ?? this.subscriptionChargeAmountCents,
+      subscriptionChargeDisplay:
+          subscriptionChargeDisplay ?? this.subscriptionChargeDisplay,
       createdAt: createdAt ?? this.createdAt,
       isDisabled: isDisabled ?? this.isDisabled,
       isCrmDisabled: isCrmDisabled ?? this.isCrmDisabled,
     );
   }
 
+  bool get hasSubscriptionCharge {
+    return subscriptionChargeAmountCents != null ||
+        (subscriptionChargeDisplay?.trim().isNotEmpty ?? false);
+  }
+
+  String get subscriptionChargeLabel {
+    final display = subscriptionChargeDisplay?.trim();
+    if (display != null && display.isNotEmpty) {
+      final compactMatch =
+          RegExp(r'^(-?\d+(?:\.\d+)?)([A-Za-z]{3})$').firstMatch(display);
+      if (compactMatch != null) {
+        return '${compactMatch.group(1)} ${compactMatch.group(2)!.toUpperCase()}';
+      }
+      return display;
+    }
+
+    if (subscriptionChargeAmountCents == null) {
+      return 'Not set';
+    }
+
+    return (subscriptionChargeAmountCents! / 100).toStringAsFixed(2);
+  }
+
+  String get subscriptionChargeEditorValue {
+    if (subscriptionChargeAmountCents != null) {
+      return (subscriptionChargeAmountCents! / 100).toStringAsFixed(2);
+    }
+
+    final display = subscriptionChargeDisplay?.trim() ?? '';
+    final match = RegExp(r'(-?\d+(?:\.\d{1,2})?)').firstMatch(display);
+    return match?.group(1) ?? '';
+  }
+
   @override
   String toString() {
-    return 'CompanySummary(organisationId: $organisationId, companyName: $companyName, eventCount: $eventCount, salesPersonName: $salesPersonName)';
+    return 'CompanySummary(organisationId: $organisationId, companyName: $companyName, eventCount: $eventCount, salesPersonName: $salesPersonName, subscriptionChargeAmountCents: $subscriptionChargeAmountCents)';
   }
 }

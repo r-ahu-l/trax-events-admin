@@ -48,6 +48,8 @@ const Map<String, _FunctionRoute> _legacyFunctionRoutes = {
       _FunctionRoute('organisationsBySalesAndAdmin', 'select', 'all'),
   'updateOrganisationBySalesAndAdmin':
       _FunctionRoute('organisationsBySalesAndAdmin', 'edit', 'update'),
+  'updateOrganisationSubscriptionChargeBySalesAndAdmin': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'edit', 'update_subscription_charge'),
   'getCompaniesWithEventCountsBySalesAndAdmin': _FunctionRoute(
       'organisationsBySalesAndAdmin', 'select', 'companies_with_event_counts'),
   'getCompanySummaryBySalesAndAdmin': _FunctionRoute(
@@ -437,6 +439,8 @@ class CloudFunctionsService extends GetxService {
   CompanySummary _companySummaryFromCallableMap(Map<String, dynamic> raw) {
     final data = Map<String, dynamic>.from(raw);
     final eventCountRaw = data['eventCount'];
+    final subscriptionChargeAmountCentsRaw =
+        data['subscriptionChargeAmountCents'];
 
     return CompanySummary(
       organisationId:
@@ -449,6 +453,12 @@ class CloudFunctionsService extends GetxService {
       salesPersonId: data['salesPersonId']?.toString(),
       salesPersonName: data['salesPersonName']?.toString(),
       salesPersonEmail: data['salesPersonEmail']?.toString(),
+      subscriptionChargeAmountCents: subscriptionChargeAmountCentsRaw is int
+          ? subscriptionChargeAmountCentsRaw
+          : int.tryParse(
+              subscriptionChargeAmountCentsRaw?.toString() ?? '',
+            ),
+      subscriptionChargeDisplay: data['subscriptionChargeDisplay']?.toString(),
       createdAt: _parseDate(data['createdAt']),
       isDisabled: data['isDisabled'] == true,
       isCrmDisabled: data['isCrmDisabled'] == true,
@@ -561,6 +571,20 @@ class CloudFunctionsService extends GetxService {
 
     final organisationMap = _asMap(response['organisation'], 'organisation');
     return Organisation.fromJson(organisationMap);
+  }
+
+  Future<void> updateOrganisationSubscriptionCharge({
+    required String organisationId,
+    required int subscriptionChargeAmountCents,
+  }) async {
+    await _callMapFunction(
+      'updateOrganisationSubscriptionChargeBySalesAndAdmin',
+      {
+        'organisationId': organisationId,
+        'subscriptionChargeAmountCents': subscriptionChargeAmountCents,
+      },
+      timeout: const Duration(seconds: 30),
+    );
   }
 
   Future<List<CompanySummary>> getCompaniesWithEventCounts({

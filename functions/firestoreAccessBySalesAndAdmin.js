@@ -52,6 +52,39 @@ function serializeForCallable(value) {
   return value;
 }
 
+function parseOptionalNonNegativeInt(value) {
+  if (value === null || value === undefined || value === "") return null;
+
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return null;
+  }
+
+  return parsed;
+}
+
+function formatSubscriptionChargeDisplay(amountCents, currencyCode) {
+  const parsedAmountCents = parseOptionalNonNegativeInt(amountCents);
+  if (parsedAmountCents === null) return null;
+
+  const normalizedCurrency = safeStr(currencyCode).toUpperCase() || "USD";
+  return `${(parsedAmountCents / 100).toFixed(2)}${normalizedCurrency}`;
+}
+
+function getSubscriptionChargeSummary(organisationData) {
+  const amountCents = parseOptionalNonNegativeInt(
+    organisationData?.subscriptionChargeAmountCents
+  );
+  const storedDisplay = safeStr(organisationData?.subscriptionChargeDisplay);
+
+  return {
+    subscriptionChargeAmountCents: amountCents,
+    subscriptionChargeDisplay:
+      storedDisplay ||
+      formatSubscriptionChargeDisplay(amountCents, organisationData?.currency),
+  };
+}
+
 function toTimestampIfDateLike(value) {
   if (value instanceof Timestamp) return value;
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -594,6 +627,61 @@ export const updateOrganisationBySalesAndAdmin = createInternalCallable(async (r
     }),
   };
 });
+
+export const updateOrganisationSubscriptionChargeBySalesAndAdmin = createInternalCallable(
+  async (request) => {
+    const ctx = await requireSalesAndAdminUserByPortalContext(request);
+    assertSuperAdminAccess(ctx);
+
+    const organisationId = safeStr(request.data?.organisationId);
+    if (!organisationId) {
+      throw new HttpsError("invalid-argument", "organisationId is required");
+    }
+
+    const subscriptionChargeAmountCents = parseOptionalNonNegativeInt(
+      request.data?.subscriptionChargeAmountCents
+    );
+    if (subscriptionChargeAmountCents === null) {
+      throw new HttpsError(
+        "invalid-argument",
+        "subscriptionChargeAmountCents must be a non-negative integer"
+      );
+    }
+
+    const orgDoc = await findOrganisationDoc(organisationId);
+    if (!orgDoc?.exists) {
+      throw new HttpsError("not-found", "Organisation not found");
+    }
+
+    const existing = orgDoc.data() || {};
+    const resolvedOrganisationId = safeStr(existing.organisationId) || orgDoc.id;
+    const subscriptionChargeDisplay = formatSubscriptionChargeDisplay(
+      subscriptionChargeAmountCents,
+      existing.currency
+    );
+
+    await orgDoc.ref.set(
+      {
+        organisationId: resolvedOrganisationId,
+        subscriptionChargeAmountCents,
+        subscriptionChargeDisplay,
+        modifiedDate: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    const updated = await orgDoc.ref.get();
+    return {
+      organisation: serializeForCallable({
+        ...updated.data(),
+        organisationId: safeStr(updated.data()?.organisationId) || updated.id,
+        docId: updated.id,
+      }),
+      subscriptionChargeAmountCents,
+      subscriptionChargeDisplay,
+    };
+  }
+);
 
 export const getAllEventsBySalesAndAdmin = createInternalCallable(async (request) => {
   const ctx = await requireSalesAndAdminUser(request);
@@ -1732,6 +1820,7 @@ export const getCompaniesWithEventCountsBySalesAndAdmin = createInternalCallable
         createdAt: organisationData.createdAt || null,
         isDisabled: organisationData.isDisabled === true,
         isCrmDisabled: organisationData.isCrmDisabled === true,
+        ...getSubscriptionChargeSummary(organisationData),
       });
     });
 
@@ -1788,6 +1877,7 @@ export const getCompanySummaryBySalesAndAdmin = createInternalCallable(async (re
       createdAt: organisationData.createdAt || null,
       isDisabled: organisationData.isDisabled === true,
       isCrmDisabled: organisationData.isCrmDisabled === true,
+      ...getSubscriptionChargeSummary(organisationData),
     }),
   };
 });

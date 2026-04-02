@@ -4,6 +4,7 @@ import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dar
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/controllers/companies_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/crm_status_switch.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/edit_subscription_charge_dialog.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -73,6 +74,10 @@ class CompanyCard extends StatelessWidget {
               // Event count
               _buildEventCount(context),
               AppSpacing.verticalXs(context),
+              if (authController.isSuperAdmin) ...[
+                _buildSubscriptionChargeRow(context),
+                AppSpacing.verticalXs(context),
+              ],
               // Purchased and Remaining events row
               _buildPurchasedAndRemainingRow(context),
               // Action buttons for super admin and sales person
@@ -239,6 +244,61 @@ class CompanyCard extends StatelessWidget {
                 ? AppColors.primary
                 : AppColors.textMuted,
             weight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSubscriptionChargeRow(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          Icons.payments_outlined,
+          size: 18,
+          color: AppColors.textMuted,
+        ),
+        AppSpacing.horizontalXs(context),
+        Expanded(
+          child: AppText.styledMetaSmall(
+            context,
+            'Subscription',
+            color: AppColors.textMuted,
+            weight: FontWeight.w500,
+          ),
+        ),
+        Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: AppText.styledBodySmall(
+                  context,
+                  company.subscriptionChargeLabel,
+                  color: company.hasSubscriptionCharge
+                      ? AppColors.primary
+                      : AppColors.textMuted,
+                  weight: FontWeight.w600,
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              IconButton(
+                onPressed: () => _showEditSubscriptionChargeDialog(context),
+                icon: Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: AppColors.primaryAccent,
+                ),
+                tooltip: 'Edit monthly subscription charge',
+                constraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 32,
+                ),
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ),
         ),
       ],
@@ -484,5 +544,12 @@ class CompanyCard extends StatelessWidget {
     } catch (e) {
       print('Error fetching organisation: $e');
     }
+  }
+
+  Future<void> _showEditSubscriptionChargeDialog(BuildContext context) async {
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => EditSubscriptionChargeDialog(company: company),
+    );
   }
 }

@@ -60,6 +60,7 @@ import {
   permanentlyDeleteSalesPersonBySalesAndAdmin,
   getCompaniesWithEventCountsBySalesAndAdmin,
   getCompanySummaryBySalesAndAdmin,
+  updateOrganisationSubscriptionChargeBySalesAndAdmin,
   assignSalesPersonToCompanyBySalesAndAdmin,
   removeSalesPersonFromCompanyBySalesAndAdmin,
   getDashboardMetricsBySalesAndAdmin,
@@ -190,6 +191,7 @@ const ORGANISATION_ROUTES = {
   },
   edit: {
     update: updateOrganisationBySalesAndAdmin,
+    update_subscription_charge: updateOrganisationSubscriptionChargeBySalesAndAdmin,
     assign_sales_person: assignSalesPersonToCompanyBySalesAndAdmin,
     remove_sales_person: removeSalesPersonFromCompanyBySalesAndAdmin,
     save_company_info: saveCompanyInfo,
