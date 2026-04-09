@@ -92,15 +92,30 @@ class CompanyServices {
     }
   }
 
-  /// Updates the monthly subscription charge amount for a company.
-  Future<void> updateSubscriptionChargeAmount(
+  /// Updates the monthly billing amount for a company.
+  Future<void> updateMonthlyBillingAmount(
     String organisationId,
-    int subscriptionChargeAmountCents,
+    int monthlyBillingAmountCents,
   ) async {
     try {
-      await _cloudFunctionsService.updateOrganisationSubscriptionCharge(
+      await _cloudFunctionsService.updateOrganisationMonthlyBilling(
         organisationId: organisationId,
-        subscriptionChargeAmountCents: subscriptionChargeAmountCents,
+        monthlyBillingAmountCents: monthlyBillingAmountCents,
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Updates the billing model for a company.
+  Future<void> updateBillingModel(
+    String organisationId,
+    String billingModel,
+  ) async {
+    try {
+      await _cloudFunctionsService.updateOrganisationBillingModel(
+        organisationId: organisationId,
+        billingModel: billingModel,
       );
     } catch (e) {
       rethrow;

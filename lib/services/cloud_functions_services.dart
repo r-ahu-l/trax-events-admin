@@ -48,6 +48,10 @@ const Map<String, _FunctionRoute> _legacyFunctionRoutes = {
       _FunctionRoute('organisationsBySalesAndAdmin', 'select', 'all'),
   'updateOrganisationBySalesAndAdmin':
       _FunctionRoute('organisationsBySalesAndAdmin', 'edit', 'update'),
+  'updateOrganisationMonthlyBillingBySalesAndAdmin': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'edit', 'update_monthly_billing'),
+  'updateOrganisationBillingModelBySalesAndAdmin': _FunctionRoute(
+      'organisationsBySalesAndAdmin', 'edit', 'update_billing_model'),
   'updateOrganisationSubscriptionChargeBySalesAndAdmin': _FunctionRoute(
       'organisationsBySalesAndAdmin', 'edit', 'update_subscription_charge'),
   'getCompaniesWithEventCountsBySalesAndAdmin': _FunctionRoute(
@@ -439,8 +443,11 @@ class CloudFunctionsService extends GetxService {
   CompanySummary _companySummaryFromCallableMap(Map<String, dynamic> raw) {
     final data = Map<String, dynamic>.from(raw);
     final eventCountRaw = data['eventCount'];
-    final subscriptionChargeAmountCentsRaw =
+    final monthlyBillingAmountCentsRaw = data['monthlyBillingAmountCents'] ??
         data['subscriptionChargeAmountCents'];
+    final monthlyBillingAmountDisplayRaw =
+        data['monthlyBillingAmountDisplay'] ??
+            data['subscriptionChargeDisplay'];
 
     return CompanySummary(
       organisationId:
@@ -453,12 +460,13 @@ class CloudFunctionsService extends GetxService {
       salesPersonId: data['salesPersonId']?.toString(),
       salesPersonName: data['salesPersonName']?.toString(),
       salesPersonEmail: data['salesPersonEmail']?.toString(),
-      subscriptionChargeAmountCents: subscriptionChargeAmountCentsRaw is int
-          ? subscriptionChargeAmountCentsRaw
+      monthlyBillingAmountCents: monthlyBillingAmountCentsRaw is int
+          ? monthlyBillingAmountCentsRaw
           : int.tryParse(
-              subscriptionChargeAmountCentsRaw?.toString() ?? '',
+              monthlyBillingAmountCentsRaw?.toString() ?? '',
             ),
-      subscriptionChargeDisplay: data['subscriptionChargeDisplay']?.toString(),
+      monthlyBillingAmountDisplay: monthlyBillingAmountDisplayRaw?.toString(),
+      billingModel: data['billingModel']?.toString(),
       createdAt: _parseDate(data['createdAt']),
       isDisabled: data['isDisabled'] == true,
       isCrmDisabled: data['isCrmDisabled'] == true,
@@ -573,15 +581,29 @@ class CloudFunctionsService extends GetxService {
     return Organisation.fromJson(organisationMap);
   }
 
-  Future<void> updateOrganisationSubscriptionCharge({
+  Future<void> updateOrganisationMonthlyBilling({
     required String organisationId,
-    required int subscriptionChargeAmountCents,
+    required int monthlyBillingAmountCents,
   }) async {
     await _callMapFunction(
-      'updateOrganisationSubscriptionChargeBySalesAndAdmin',
+      'updateOrganisationMonthlyBillingBySalesAndAdmin',
       {
         'organisationId': organisationId,
-        'subscriptionChargeAmountCents': subscriptionChargeAmountCents,
+        'monthlyBillingAmountCents': monthlyBillingAmountCents,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+  }
+
+  Future<void> updateOrganisationBillingModel({
+    required String organisationId,
+    required String billingModel,
+  }) async {
+    await _callMapFunction(
+      'updateOrganisationBillingModelBySalesAndAdmin',
+      {
+        'organisationId': organisationId,
+        'billingModel': billingModel,
       },
       timeout: const Duration(seconds: 30),
     );

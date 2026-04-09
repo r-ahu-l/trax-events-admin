@@ -4,7 +4,8 @@ import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dar
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/controllers/companies_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/crm_status_switch.dart';
-import 'package:trax_admin_portal/features/super_admin/companies/widgets/edit_subscription_charge_dialog.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/edit_billing_model_dialog.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/edit_monthly_billing_amount_dialog.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -75,7 +76,9 @@ class CompanyCard extends StatelessWidget {
               _buildEventCount(context),
               AppSpacing.verticalXs(context),
               if (authController.isSuperAdmin) ...[
-                _buildSubscriptionChargeRow(context),
+                _buildMonthlyBillingAmountRow(context),
+                AppSpacing.verticalXs(context),
+                _buildBillingModelRow(context),
                 AppSpacing.verticalXs(context),
               ],
               // Purchased and Remaining events row
@@ -250,7 +253,7 @@ class CompanyCard extends StatelessWidget {
     );
   }
 
-  Widget _buildSubscriptionChargeRow(BuildContext context) {
+  Widget _buildMonthlyBillingAmountRow(BuildContext context) {
     return Row(
       children: [
         Icon(
@@ -262,7 +265,7 @@ class CompanyCard extends StatelessWidget {
         Expanded(
           child: AppText.styledMetaSmall(
             context,
-            'Subscription',
+            'Monthly billing',
             color: AppColors.textMuted,
             weight: FontWeight.w500,
           ),
@@ -274,8 +277,8 @@ class CompanyCard extends StatelessWidget {
               Flexible(
                 child: AppText.styledBodySmall(
                   context,
-                  company.subscriptionChargeLabel,
-                  color: company.hasSubscriptionCharge
+                  company.monthlyBillingAmountLabel,
+                  color: company.hasMonthlyBillingAmount
                       ? AppColors.primary
                       : AppColors.textMuted,
                   weight: FontWeight.w600,
@@ -284,13 +287,70 @@ class CompanyCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                onPressed: () => _showEditSubscriptionChargeDialog(context),
+                onPressed: () => _showEditMonthlyBillingAmountDialog(context),
                 icon: Icon(
                   Icons.edit_outlined,
                   size: 18,
                   color: AppColors.primaryAccent,
                 ),
-                tooltip: 'Edit monthly subscription charge',
+                tooltip: 'Edit monthly billing amount',
+                constraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 32,
+                ),
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBillingModelRow(BuildContext context) {
+    final accentColor = company.isFlatSubscription
+        ? const Color(0xFF0F766E)
+        : const Color(0xFF9A3412);
+
+    return Row(
+      children: [
+        Icon(
+          Icons.tune_outlined,
+          size: 18,
+          color: AppColors.textMuted,
+        ),
+        AppSpacing.horizontalXs(context),
+        Expanded(
+          child: AppText.styledMetaSmall(
+            context,
+            'Billing model',
+            color: AppColors.textMuted,
+            weight: FontWeight.w500,
+          ),
+        ),
+        Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: AppText.styledBodySmall(
+                  context,
+                  company.billingModelLabel,
+                  color: accentColor,
+                  weight: FontWeight.w600,
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              IconButton(
+                onPressed: () => _showEditBillingModelDialog(context),
+                icon: Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: AppColors.primaryAccent,
+                ),
+                tooltip: 'Edit billing model',
                 constraints: const BoxConstraints(
                   minWidth: 32,
                   minHeight: 32,
@@ -546,10 +606,17 @@ class CompanyCard extends StatelessWidget {
     }
   }
 
-  Future<void> _showEditSubscriptionChargeDialog(BuildContext context) async {
+  Future<void> _showEditMonthlyBillingAmountDialog(BuildContext context) async {
     await showDialog<bool>(
       context: context,
-      builder: (_) => EditSubscriptionChargeDialog(company: company),
+      builder: (_) => EditMonthlyBillingAmountDialog(company: company),
+    );
+  }
+
+  Future<void> _showEditBillingModelDialog(BuildContext context) async {
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => EditBillingModelDialog(company: company),
     );
   }
 }

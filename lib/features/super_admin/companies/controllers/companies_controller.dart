@@ -215,20 +215,91 @@ class CompaniesController extends GetxController {
     }
   }
 
-  /// Updates the monthly subscription charge for a company.
-  Future<bool> updateSubscriptionChargeAmount(
+  /// Updates the monthly billing amount for a company.
+  Future<bool> updateMonthlyBillingAmount(
     String organisationId,
-    int subscriptionChargeAmountCents,
+    int monthlyBillingAmountCents,
   ) async {
     try {
       isLoading.value = true;
-      await _companyServices.updateSubscriptionChargeAmount(
+      await _companyServices.updateMonthlyBillingAmount(
         organisationId,
-        subscriptionChargeAmountCents,
+        monthlyBillingAmountCents,
       );
       await refreshCompanies();
-      _snackbarController
-          .showSuccessMessage('Monthly subscription charge updated');
+      _snackbarController.showSuccessMessage('Monthly billing amount updated');
+      return true;
+    } catch (e) {
+      _snackbarController.showErrorMessage(
+        e.toString().replaceAll('Exception: ', ''),
+      );
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Updates the billing model for a company.
+  Future<bool> updateBillingModel(
+    String organisationId,
+    String billingModel,
+  ) async {
+    try {
+      isLoading.value = true;
+      await _companyServices.updateBillingModel(
+        organisationId,
+        billingModel,
+      );
+      await refreshCompanies();
+      _snackbarController.showSuccessMessage('Billing model updated');
+      return true;
+    } catch (e) {
+      _snackbarController.showErrorMessage(
+        e.toString().replaceAll('Exception: ', ''),
+      );
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Updates billing model and monthly billing amount in one flow.
+  Future<bool> updateBillingSettings(
+    String organisationId, {
+    required String billingModel,
+    required int monthlyBillingAmountCents,
+    required bool billingModelChanged,
+    required bool monthlyBillingAmountChanged,
+  }) async {
+    if (!billingModelChanged && !monthlyBillingAmountChanged) {
+      return true;
+    }
+
+    try {
+      isLoading.value = true;
+
+      if (monthlyBillingAmountChanged) {
+        await _companyServices.updateMonthlyBillingAmount(
+          organisationId,
+          monthlyBillingAmountCents,
+        );
+      }
+
+      if (billingModelChanged) {
+        await _companyServices.updateBillingModel(
+          organisationId,
+          billingModel,
+        );
+      }
+
+      await refreshCompanies();
+
+      final message = billingModelChanged && monthlyBillingAmountChanged
+          ? 'Billing model and monthly billing updated'
+          : billingModelChanged
+              ? 'Billing model updated'
+              : 'Monthly billing amount updated';
+      _snackbarController.showSuccessMessage(message);
       return true;
     } catch (e) {
       _snackbarController.showErrorMessage(

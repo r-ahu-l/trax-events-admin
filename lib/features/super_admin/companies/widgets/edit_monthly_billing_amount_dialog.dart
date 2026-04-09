@@ -13,21 +13,21 @@ import 'package:trax_admin_portal/widgets/app_secondary_button.dart';
 import 'package:trax_admin_portal/widgets/app_text_input_field.dart';
 import 'package:trax_admin_portal/widgets/dialogs/app_dialog.dart';
 
-class EditSubscriptionChargeDialog extends StatefulWidget {
+class EditMonthlyBillingAmountDialog extends StatefulWidget {
   final CompanySummary company;
 
-  const EditSubscriptionChargeDialog({
+  const EditMonthlyBillingAmountDialog({
     super.key,
     required this.company,
   });
 
   @override
-  State<EditSubscriptionChargeDialog> createState() =>
-      _EditSubscriptionChargeDialogState();
+  State<EditMonthlyBillingAmountDialog> createState() =>
+      _EditMonthlyBillingAmountDialogState();
 }
 
-class _EditSubscriptionChargeDialogState
-    extends State<EditSubscriptionChargeDialog> {
+class _EditMonthlyBillingAmountDialogState
+    extends State<EditMonthlyBillingAmountDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _amountController;
   late final CompaniesController _companiesController;
@@ -36,7 +36,7 @@ class _EditSubscriptionChargeDialogState
   void initState() {
     super.initState();
     _amountController = TextEditingController(
-      text: widget.company.subscriptionChargeEditorValue,
+      text: widget.company.monthlyBillingEditorValue,
     );
     _companiesController = Get.find<CompaniesController>();
   }
@@ -80,7 +80,7 @@ class _EditSubscriptionChargeDialogState
               children: [
                 AppText.styledHeadingSmall(
                   context,
-                  'Edit Subscription Charge',
+                  'Edit Monthly Billing',
                   color: AppColors.primary,
                 ),
                 AppText.styledBodySmall(
@@ -101,9 +101,11 @@ class _EditSubscriptionChargeDialogState
   }
 
   Widget _buildContent(BuildContext context) {
-    final helperText = widget.company.hasSubscriptionCharge
-        ? 'Enter the monthly amount to charge this company.'
-        : 'This company does not have a stored subscription amount yet.';
+    final helperText = widget.company.hasMonthlyBillingAmount
+        ? widget.company.isFlatSubscription
+            ? 'This amount is charged every month for flat-subscription companies.'
+            : 'This amount is used as the fallback monthly fee when no event purchase is completed during the billing window.'
+        : 'This company does not have a stored monthly billing amount yet.';
 
     return Padding(
       padding: AppPadding.symmetric(
@@ -118,7 +120,7 @@ class _EditSubscriptionChargeDialogState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppTextInputField(
-              label: 'Monthly Subscription Charge',
+              label: 'Monthly Billing Amount',
               controller: _amountController,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -172,7 +174,7 @@ class _EditSubscriptionChargeDialogState
   String? _validateAmount(String? value) {
     final input = value?.trim() ?? '';
     if (input.isEmpty) {
-      return 'Enter a monthly charge amount';
+      return 'Enter a monthly billing amount';
     }
 
     if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(input)) {
@@ -188,7 +190,7 @@ class _EditSubscriptionChargeDialogState
     }
 
     final amountCents = _parseAmountToCents(_amountController.text.trim());
-    final success = await _companiesController.updateSubscriptionChargeAmount(
+    final success = await _companiesController.updateMonthlyBillingAmount(
       widget.company.organisationId,
       amountCents,
     );

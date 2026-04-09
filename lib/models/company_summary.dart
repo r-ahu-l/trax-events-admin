@@ -1,13 +1,17 @@
 /// Model representing a company summary with event counts and salesperson info
 class CompanySummary {
+  static const String usageBasedBillingModel = 'usage_based';
+  static const String flatSubscriptionBillingModel = 'flat_subscription';
+
   final String organisationId;
   final String companyName;
   final int eventCount;
   final String? salesPersonId;
   final String? salesPersonName;
   final String? salesPersonEmail;
-  final int? subscriptionChargeAmountCents;
-  final String? subscriptionChargeDisplay;
+  final int? monthlyBillingAmountCents;
+  final String? monthlyBillingAmountDisplay;
+  final String? billingModel;
   final DateTime? createdAt;
   final bool isDisabled;
   final bool isCrmDisabled;
@@ -19,8 +23,9 @@ class CompanySummary {
     this.salesPersonId,
     this.salesPersonName,
     this.salesPersonEmail,
-    this.subscriptionChargeAmountCents,
-    this.subscriptionChargeDisplay,
+    this.monthlyBillingAmountCents,
+    this.monthlyBillingAmountDisplay,
+    this.billingModel,
     this.createdAt,
     this.isDisabled = false,
     this.isCrmDisabled = false,
@@ -40,9 +45,13 @@ class CompanySummary {
       salesPersonId: map['salesPersonId'] as String?,
       salesPersonName: map['salesPersonName'] as String?,
       salesPersonEmail: map['salesPersonEmail'] as String?,
-      subscriptionChargeAmountCents:
-          _parseNullableInt(map['subscriptionChargeAmountCents']),
-      subscriptionChargeDisplay: map['subscriptionChargeDisplay'] as String?,
+      monthlyBillingAmountCents: _parseNullableInt(
+        map['monthlyBillingAmountCents'] ??
+            map['subscriptionChargeAmountCents'],
+      ),
+      monthlyBillingAmountDisplay: (map['monthlyBillingAmountDisplay'] ??
+          map['subscriptionChargeDisplay']) as String?,
+      billingModel: map['billingModel'] as String?,
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'] as String)
           : null,
@@ -59,8 +68,9 @@ class CompanySummary {
       'salesPersonId': salesPersonId,
       'salesPersonName': salesPersonName,
       'salesPersonEmail': salesPersonEmail,
-      'subscriptionChargeAmountCents': subscriptionChargeAmountCents,
-      'subscriptionChargeDisplay': subscriptionChargeDisplay,
+      'monthlyBillingAmountCents': monthlyBillingAmountCents,
+      'monthlyBillingAmountDisplay': monthlyBillingAmountDisplay,
+      'billingModel': billingModel,
       'createdAt': createdAt?.toIso8601String(),
       'isDisabled': isDisabled,
       'isCrmDisabled': isCrmDisabled,
@@ -74,8 +84,9 @@ class CompanySummary {
     String? salesPersonId,
     String? salesPersonName,
     String? salesPersonEmail,
-    int? subscriptionChargeAmountCents,
-    String? subscriptionChargeDisplay,
+    int? monthlyBillingAmountCents,
+    String? monthlyBillingAmountDisplay,
+    String? billingModel,
     DateTime? createdAt,
     bool? isDisabled,
     bool? isCrmDisabled,
@@ -87,23 +98,24 @@ class CompanySummary {
       salesPersonId: salesPersonId ?? this.salesPersonId,
       salesPersonName: salesPersonName ?? this.salesPersonName,
       salesPersonEmail: salesPersonEmail ?? this.salesPersonEmail,
-      subscriptionChargeAmountCents:
-          subscriptionChargeAmountCents ?? this.subscriptionChargeAmountCents,
-      subscriptionChargeDisplay:
-          subscriptionChargeDisplay ?? this.subscriptionChargeDisplay,
+      monthlyBillingAmountCents:
+          monthlyBillingAmountCents ?? this.monthlyBillingAmountCents,
+      monthlyBillingAmountDisplay:
+          monthlyBillingAmountDisplay ?? this.monthlyBillingAmountDisplay,
+      billingModel: billingModel ?? this.billingModel,
       createdAt: createdAt ?? this.createdAt,
       isDisabled: isDisabled ?? this.isDisabled,
       isCrmDisabled: isCrmDisabled ?? this.isCrmDisabled,
     );
   }
 
-  bool get hasSubscriptionCharge {
-    return subscriptionChargeAmountCents != null ||
-        (subscriptionChargeDisplay?.trim().isNotEmpty ?? false);
+  bool get hasMonthlyBillingAmount {
+    return monthlyBillingAmountCents != null ||
+        (monthlyBillingAmountDisplay?.trim().isNotEmpty ?? false);
   }
 
-  String get subscriptionChargeLabel {
-    final display = subscriptionChargeDisplay?.trim();
+  String get monthlyBillingAmountLabel {
+    final display = monthlyBillingAmountDisplay?.trim();
     if (display != null && display.isNotEmpty) {
       final compactMatch =
           RegExp(r'^(-?\d+(?:\.\d+)?)([A-Za-z]{3})$').firstMatch(display);
@@ -113,25 +125,59 @@ class CompanySummary {
       return display;
     }
 
-    if (subscriptionChargeAmountCents == null) {
+    if (monthlyBillingAmountCents == null) {
       return 'Not set';
     }
 
-    return (subscriptionChargeAmountCents! / 100).toStringAsFixed(2);
+    return (monthlyBillingAmountCents! / 100).toStringAsFixed(2);
   }
 
-  String get subscriptionChargeEditorValue {
-    if (subscriptionChargeAmountCents != null) {
-      return (subscriptionChargeAmountCents! / 100).toStringAsFixed(2);
+  String get monthlyBillingEditorValue {
+    if (monthlyBillingAmountCents != null) {
+      return (monthlyBillingAmountCents! / 100).toStringAsFixed(2);
     }
 
-    final display = subscriptionChargeDisplay?.trim() ?? '';
+    final display = monthlyBillingAmountDisplay?.trim() ?? '';
     final match = RegExp(r'(-?\d+(?:\.\d{1,2})?)').firstMatch(display);
     return match?.group(1) ?? '';
   }
 
+  String get normalizedBillingModel {
+    return billingModel == flatSubscriptionBillingModel
+        ? flatSubscriptionBillingModel
+        : usageBasedBillingModel;
+  }
+
+  bool get isFlatSubscription {
+    return normalizedBillingModel == flatSubscriptionBillingModel;
+  }
+
+  String get billingModelLabel {
+    return isFlatSubscription ? 'Flat subscription' : 'Usage based';
+  }
+
+  String get billingModelDescription {
+    return isFlatSubscription
+        ? 'Fixed monthly fee regardless of event volume'
+        : 'Per-event billing with a fallback monthly fee when inactive';
+  }
+
+  String get monthlyBillingAmountWarningLabel {
+    if (monthlyBillingAmountCents == null) {
+      return 'No monthly billing amount is currently set.';
+    }
+
+    return '$monthlyBillingAmountLabel (${monthlyBillingAmountCents!} cents)';
+  }
+
+  String get monthlyBillingCurrencyCode {
+    final display = monthlyBillingAmountDisplay?.trim() ?? '';
+    final compactMatch = RegExp(r'([A-Za-z]{3})$').firstMatch(display);
+    return compactMatch?.group(1)?.toUpperCase() ?? 'USD';
+  }
+
   @override
   String toString() {
-    return 'CompanySummary(organisationId: $organisationId, companyName: $companyName, eventCount: $eventCount, salesPersonName: $salesPersonName, subscriptionChargeAmountCents: $subscriptionChargeAmountCents)';
+    return 'CompanySummary(organisationId: $organisationId, companyName: $companyName, eventCount: $eventCount, salesPersonName: $salesPersonName, monthlyBillingAmountCents: $monthlyBillingAmountCents, billingModel: $billingModel)';
   }
 }

@@ -14,7 +14,8 @@ import 'package:trax_admin_portal/utils/enums/sizes.dart';
 
 /// Content area widget displaying companies as either a table or card list
 class CompaniesContent extends StatelessWidget {
-  static const double _subscriptionColumnWidth = 156;
+  static const double _monthlyBillingColumnWidth = 180;
+  static const double _billingModelColumnWidth = 196;
   final CompaniesController controller;
   final bool isPhone;
   final AuthController authController;
@@ -28,9 +29,9 @@ class CompaniesContent extends StatelessWidget {
     required this.cloudFunctionsService,
   });
 
-  static const double _crmColumnWidth = 96;
-  static const double _superAdminActionsWidth = 160;
-  static const double _defaultActionsWidth = 112;
+  static const double _crmColumnWidth = 84;
+  static const double _superAdminActionsWidth = 104;
+  static const double _defaultActionsWidth = 56;
 
   @override
   Widget build(BuildContext context) {
@@ -75,10 +76,7 @@ class CompaniesContent extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Table Header
           _buildTableHeader(context),
-
-          // Table Rows
           Expanded(
             child: Obx(() {
               return ListView.builder(
@@ -115,7 +113,7 @@ class CompaniesContent extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            flex: 3,
+            flex: 2,
             child: _buildSortableHeader(
               context,
               'Company Name',
@@ -123,7 +121,7 @@ class CompaniesContent extends StatelessWidget {
             ),
           ),
           Expanded(
-            flex: 2,
+            flex: 1,
             child: _buildSortableHeader(
               context,
               'Salesperson',
@@ -159,10 +157,21 @@ class CompaniesContent extends StatelessWidget {
           ),
           if (authController.isSuperAdmin)
             SizedBox(
-              width: _subscriptionColumnWidth,
+              width: _monthlyBillingColumnWidth,
               child: AppText.styledLabelMedium(
                 context,
-                'Subscription',
+                'Monthly Billing',
+                color: AppColors.primary,
+                weight: FontWeight.w600,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          if (authController.isSuperAdmin)
+            SizedBox(
+              width: _billingModelColumnWidth,
+              child: AppText.styledLabelMedium(
+                context,
+                'Billing Model',
                 color: AppColors.primary,
                 weight: FontWeight.w600,
                 textAlign: TextAlign.center,

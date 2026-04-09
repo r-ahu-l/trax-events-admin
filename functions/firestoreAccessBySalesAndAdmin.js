@@ -7,6 +7,10 @@ import { db } from "./admin.js";
 const ALLOWED_ROLES = new Set(["super_admin", "sales_person", "admin"]);
 const MAX_BATCH_ID_ATTEMPTS = 10;
 const BATCH_WRITE_LIMIT = 450;
+const BILLING_MODEL = Object.freeze({
+  usageBased: "usage_based",
+  flatSubscription: "flat_subscription",
+});
 
 function safeStr(value) {
   return (value ?? "").toString().trim();
@@ -63,7 +67,20 @@ function parseOptionalNonNegativeInt(value) {
   return parsed;
 }
 
-function formatSubscriptionChargeDisplay(amountCents, currencyCode) {
+function parseBillingModel(value) {
+  const normalized = safeStr(value).toLowerCase().replace(/[\s-]/g, "_");
+
+  if (normalized === BILLING_MODEL.flatSubscription) {
+    return BILLING_MODEL.flatSubscription;
+  }
+  if (normalized === BILLING_MODEL.usageBased) {
+    return BILLING_MODEL.usageBased;
+  }
+
+  return null;
+}
+
+function formatMonthlyBillingDisplay(amountCents, currencyCode) {
   const parsedAmountCents = parseOptionalNonNegativeInt(amountCents);
   if (parsedAmountCents === null) return null;
 
@@ -71,17 +88,27 @@ function formatSubscriptionChargeDisplay(amountCents, currencyCode) {
   return `${(parsedAmountCents / 100).toFixed(2)}${normalizedCurrency}`;
 }
 
-function getSubscriptionChargeSummary(organisationData) {
-  const amountCents = parseOptionalNonNegativeInt(
+function getBillingSummary(organisationData) {
+  const monthlyAmountCents = parseOptionalNonNegativeInt(
+    organisationData?.monthlyBillingAmountCents
+  );
+  const legacyAmountCents = parseOptionalNonNegativeInt(
     organisationData?.subscriptionChargeAmountCents
   );
-  const storedDisplay = safeStr(organisationData?.subscriptionChargeDisplay);
+  const amountCents = monthlyAmountCents ?? legacyAmountCents;
+  const storedDisplay =
+    safeStr(organisationData?.monthlyBillingAmountDisplay) ||
+    safeStr(organisationData?.subscriptionChargeDisplay);
+  const billingModel =
+    parseBillingModel(organisationData?.billingModel) ||
+    BILLING_MODEL.usageBased;
 
   return {
-    subscriptionChargeAmountCents: amountCents,
-    subscriptionChargeDisplay:
+    billingModel,
+    monthlyBillingAmountCents: amountCents,
+    monthlyBillingAmountDisplay:
       storedDisplay ||
-      formatSubscriptionChargeDisplay(amountCents, organisationData?.currency),
+      formatMonthlyBillingDisplay(amountCents, organisationData?.currency),
   };
 }
 
@@ -628,7 +655,7 @@ export const updateOrganisationBySalesAndAdmin = createInternalCallable(async (r
   };
 });
 
-export const updateOrganisationSubscriptionChargeBySalesAndAdmin = createInternalCallable(
+export const updateOrganisationMonthlyBillingBySalesAndAdmin = createInternalCallable(
   async (request) => {
     const ctx = await requireSalesAndAdminUserByPortalContext(request);
     assertSuperAdminAccess(ctx);
@@ -638,13 +665,14 @@ export const updateOrganisationSubscriptionChargeBySalesAndAdmin = createInterna
       throw new HttpsError("invalid-argument", "organisationId is required");
     }
 
-    const subscriptionChargeAmountCents = parseOptionalNonNegativeInt(
-      request.data?.subscriptionChargeAmountCents
+    const monthlyBillingAmountCents = parseOptionalNonNegativeInt(
+      request.data?.monthlyBillingAmountCents ??
+        request.data?.subscriptionChargeAmountCents
     );
-    if (subscriptionChargeAmountCents === null) {
+    if (monthlyBillingAmountCents === null) {
       throw new HttpsError(
         "invalid-argument",
-        "subscriptionChargeAmountCents must be a non-negative integer"
+        "monthlyBillingAmountCents must be a non-negative integer"
       );
     }
 
@@ -654,31 +682,63 @@ export const updateOrganisationSubscriptionChargeBySalesAndAdmin = createInterna
     }
 
     const existing = orgDoc.data() || {};
-    const resolvedOrganisationId = safeStr(existing.organisationId) || orgDoc.id;
-    const subscriptionChargeDisplay = formatSubscriptionChargeDisplay(
-      subscriptionChargeAmountCents,
+    const monthlyBillingAmountDisplay = formatMonthlyBillingDisplay(
+      monthlyBillingAmountCents,
       existing.currency
     );
 
     await orgDoc.ref.set(
       {
-        organisationId: resolvedOrganisationId,
-        subscriptionChargeAmountCents,
-        subscriptionChargeDisplay,
+        monthlyBillingAmountCents,
+        monthlyBillingAmountDisplay,
         modifiedDate: FieldValue.serverTimestamp(),
       },
       { merge: true }
     );
 
-    const updated = await orgDoc.ref.get();
     return {
-      organisation: serializeForCallable({
-        ...updated.data(),
-        organisationId: safeStr(updated.data()?.organisationId) || updated.id,
-        docId: updated.id,
-      }),
-      subscriptionChargeAmountCents,
-      subscriptionChargeDisplay,
+      organisationId: safeStr(existing.organisationId) || orgDoc.id,
+      monthlyBillingAmountCents,
+      monthlyBillingAmountDisplay,
+    };
+  }
+);
+
+export const updateOrganisationBillingModelBySalesAndAdmin = createInternalCallable(
+  async (request) => {
+    const ctx = await requireSalesAndAdminUserByPortalContext(request);
+    assertSuperAdminAccess(ctx);
+
+    const organisationId = safeStr(request.data?.organisationId);
+    if (!organisationId) {
+      throw new HttpsError("invalid-argument", "organisationId is required");
+    }
+
+    const billingModel = parseBillingModel(request.data?.billingModel);
+    if (!billingModel) {
+      throw new HttpsError(
+        "invalid-argument",
+        "billingModel must be usage_based or flat_subscription"
+      );
+    }
+
+    const orgDoc = await findOrganisationDoc(organisationId);
+    if (!orgDoc?.exists) {
+      throw new HttpsError("not-found", "Organisation not found");
+    }
+
+    const existing = orgDoc.data() || {};
+    await orgDoc.ref.set(
+      {
+        billingModel,
+        modifiedDate: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    return {
+      organisationId: safeStr(existing.organisationId) || orgDoc.id,
+      billingModel,
     };
   }
 );
@@ -1820,7 +1880,7 @@ export const getCompaniesWithEventCountsBySalesAndAdmin = createInternalCallable
         createdAt: organisationData.createdAt || null,
         isDisabled: organisationData.isDisabled === true,
         isCrmDisabled: organisationData.isCrmDisabled === true,
-        ...getSubscriptionChargeSummary(organisationData),
+        ...getBillingSummary(organisationData),
       });
     });
 
@@ -1877,7 +1937,7 @@ export const getCompanySummaryBySalesAndAdmin = createInternalCallable(async (re
       createdAt: organisationData.createdAt || null,
       isDisabled: organisationData.isDisabled === true,
       isCrmDisabled: organisationData.isCrmDisabled === true,
-      ...getSubscriptionChargeSummary(organisationData),
+      ...getBillingSummary(organisationData),
     }),
   };
 });

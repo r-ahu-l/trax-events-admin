@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:trax_admin_portal/controller/auth_controller/auth_controller.dart';
 import 'package:trax_admin_portal/controller/global_controllers/payments_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/controllers/companies_controller.dart';
 import 'package:trax_admin_portal/features/super_admin/companies/widgets/crm_status_switch.dart';
-import 'package:trax_admin_portal/features/super_admin/companies/widgets/edit_subscription_charge_dialog.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/edit_billing_model_dialog.dart';
+import 'package:trax_admin_portal/features/super_admin/companies/widgets/edit_monthly_billing_amount_dialog.dart';
 import 'package:trax_admin_portal/helper/app_padding.dart';
 import 'package:trax_admin_portal/helper/app_spacing.dart';
 import 'package:trax_admin_portal/models/company_summary.dart';
@@ -19,10 +19,11 @@ import 'package:trax_admin_portal/widgets/dialogs/dialogs.dart';
 
 /// Table row widget for displaying company information in desktop view
 class CompanyTableRow extends StatelessWidget {
-  static const double _subscriptionColumnWidth = 156;
-  static const double _crmColumnWidth = 96;
-  static const double _superAdminActionsWidth = 160;
-  static const double _defaultActionsWidth = 112;
+  static const double _monthlyBillingColumnWidth = 180;
+  static const double _billingModelColumnWidth = 196;
+  static const double _crmColumnWidth = 84;
+  static const double _superAdminActionsWidth = 104;
+  static const double _defaultActionsWidth = 56;
 
   final CompanySummary company;
   final int index;
@@ -87,8 +88,12 @@ class CompanyTableRow extends StatelessWidget {
             // Remaining Events
             _buildRemainingEvents(context),
 
-            // Subscription charge
-            if (authController.isSuperAdmin) _buildSubscriptionCharge(context),
+            // Monthly billing
+            if (authController.isSuperAdmin)
+              _buildMonthlyBillingAmount(context),
+
+            // Billing model
+            if (authController.isSuperAdmin) _buildBillingModel(context),
 
             // CRM
             if (authController.isSuperAdmin) _buildCrmColumn(context),
@@ -106,7 +111,7 @@ class CompanyTableRow extends StatelessWidget {
     final isCrmDisabled = company.isCrmDisabled;
 
     return Expanded(
-      flex: 3,
+      flex: 2,
       child: Row(
         children: [
           Container(
@@ -176,7 +181,7 @@ class CompanyTableRow extends StatelessWidget {
 
   Widget _buildSalesperson(BuildContext context) {
     return Expanded(
-      flex: 2,
+      flex: 1,
       child: company.salesPersonName != null
           ? Row(
               children: [
@@ -302,21 +307,21 @@ class CompanyTableRow extends StatelessWidget {
     );
   }
 
-  Widget _buildSubscriptionCharge(BuildContext context) {
+  Widget _buildMonthlyBillingAmount(BuildContext context) {
     return SizedBox(
-      width: _subscriptionColumnWidth,
+      width: _monthlyBillingColumnWidth,
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: AppSpacing.sm(context),
           vertical: AppSpacing.xxs(context),
         ),
         decoration: BoxDecoration(
-          color: company.hasSubscriptionCharge
+          color: company.hasMonthlyBillingAmount
               ? AppColors.primaryAccent.withValues(alpha: 0.08)
               : AppColors.surfaceCard,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: company.hasSubscriptionCharge
+            color: company.hasMonthlyBillingAmount
                 ? AppColors.primaryAccent.withValues(alpha: 0.2)
                 : AppColors.borderSubtle,
           ),
@@ -326,8 +331,8 @@ class CompanyTableRow extends StatelessWidget {
             Expanded(
               child: AppText.styledBodySmall(
                 context,
-                company.subscriptionChargeLabel,
-                color: company.hasSubscriptionCharge
+                company.monthlyBillingAmountLabel,
+                color: company.hasMonthlyBillingAmount
                     ? AppColors.primary
                     : AppColors.textMuted,
                 weight: FontWeight.w600,
@@ -335,8 +340,59 @@ class CompanyTableRow extends StatelessWidget {
               ),
             ),
             IconButton(
-              onPressed: () => _showEditSubscriptionChargeDialog(context),
-              tooltip: 'Edit monthly subscription charge',
+              onPressed: () => _showEditMonthlyBillingAmountDialog(context),
+              tooltip: 'Edit monthly billing amount',
+              icon: Icon(
+                Icons.edit_outlined,
+                size: 16,
+                color: AppColors.primaryAccent,
+              ),
+              constraints: const BoxConstraints(
+                minWidth: 28,
+                minHeight: 28,
+              ),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBillingModel(BuildContext context) {
+    final accentColor = company.isFlatSubscription
+        ? const Color(0xFF0F766E)
+        : const Color(0xFF9A3412);
+
+    return SizedBox(
+      width: _billingModelColumnWidth,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm(context),
+          vertical: AppSpacing.xxs(context),
+        ),
+        decoration: BoxDecoration(
+          color: accentColor.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: accentColor.withValues(alpha: 0.2),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppText.styledBodySmall(
+                context,
+                company.billingModelLabel,
+                color: accentColor,
+                weight: FontWeight.w600,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            IconButton(
+              onPressed: () => _showEditBillingModelDialog(context),
+              tooltip: 'Edit billing model',
               icon: Icon(
                 Icons.edit_outlined,
                 size: 16,
@@ -375,7 +431,6 @@ class CompanyTableRow extends StatelessWidget {
                   controller.openMainAppForOrganisation(company.organisationId),
               tooltip: 'Open in Main App',
             ),
-            AppSpacing.horizontalXs(context),
           ],
           // Block/Unblock button (super admin only)
           if (authController.isSuperAdmin) ...[
@@ -393,14 +448,7 @@ class CompanyTableRow extends StatelessWidget {
               tooltip:
                   isBlocked ? 'Unblock Organisation' : 'Block Organisation',
             ),
-            AppSpacing.horizontalXs(context),
           ],
-          // View details button
-          IconButton(
-            icon: const Icon(Icons.arrow_forward, size: 20),
-            onPressed: () => _handleAction(context),
-            tooltip: 'View Details',
-          ),
         ],
       ),
     );
@@ -470,24 +518,6 @@ class CompanyTableRow extends StatelessWidget {
     }
   }
 
-  Future<void> _handleAction(BuildContext context) async {
-    try {
-      final org =
-          await cloudFunctionsService.getOrganisation(company.organisationId);
-      authController.setSelectedOrganisation(org);
-      if (context.mounted) {
-        // Redirect based on user role
-        if (authController.isSuperAdmin) {
-          context.go('/super-admin-events');
-        } else if (authController.isSalesPerson) {
-          context.go('/sales-person-events');
-        }
-      }
-    } catch (e) {
-      print('Error fetching organisation: $e');
-    }
-  }
-
   void _showBlockConfirmation(BuildContext context) {
     final controller = Get.find<CompaniesController>();
     Dialogs.showConfirmationDialog(
@@ -512,10 +542,17 @@ class CompanyTableRow extends StatelessWidget {
     );
   }
 
-  Future<void> _showEditSubscriptionChargeDialog(BuildContext context) async {
+  Future<void> _showEditMonthlyBillingAmountDialog(BuildContext context) async {
     await showDialog<bool>(
       context: context,
-      builder: (_) => EditSubscriptionChargeDialog(company: company),
+      builder: (_) => EditMonthlyBillingAmountDialog(company: company),
+    );
+  }
+
+  Future<void> _showEditBillingModelDialog(BuildContext context) async {
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => EditBillingModelDialog(company: company),
     );
   }
 }
