@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:get/get.dart';
@@ -24,6 +25,37 @@ import 'package:nominatim_geocoding/nominatim_geocoding.dart';
 final GlobalKey<ScaffoldMessengerState> rootScaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
+Future<void> _loadConfiguredEnv() async {
+  const envCandidates = <String>[
+    '.env',
+    'dotenv',
+    'assets/.env',
+    'assets/dotenv',
+  ];
+
+  Set<String> availableAssets = const <String>{};
+  try {
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    availableAssets = manifest.listAssets().toSet();
+  } catch (_) {
+    // Fall back to the known current asset path if the manifest is unavailable.
+    availableAssets = const {'.env'};
+  }
+
+  final existingCandidates = envCandidates
+      .where((path) => availableAssets.contains(path))
+      .toList(growable: false);
+
+  for (final path in existingCandidates) {
+    try {
+      await dotenv.load(fileName: path);
+      return;
+    } catch (_) {
+      // Try the next known-good bundled path.
+    }
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -34,7 +66,7 @@ Future<void> main() async {
   setPathUrlStrategy();
   GoRouter.optionURLReflectsImperativeAPIs = true;
 
-  await dotenv.load(fileName: "dotenv");
+  await _loadConfiguredEnv();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
